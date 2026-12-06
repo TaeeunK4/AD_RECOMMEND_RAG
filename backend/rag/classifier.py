@@ -1,9 +1,4 @@
-"""검색 기반 산업군 분류.
-
-1. 광고명을 정리해 이미 분류된 광고명 중 가장 비슷한 8개를 찾는다.
-2. 유사도 가중 투표로 산업군을 정한다. 득표율이 신뢰도다.
-3. 신뢰도가 낮을 때만 LLM에 비슷한 사례를 근거로 주고 다시 판단하게 한다 (호출 수를 줄이고 근거를 남긴다).
-"""
+"""검색 투표로 산업군 분류. 득표율이 낮을 때만 LLM이 비슷한 사례를 보고 다시 판단한다."""
 
 from collections import defaultdict
 
@@ -26,7 +21,7 @@ GUIDE = """광고명을 보고 실제 비즈니스 성격으로 산업군을 하
 
 
 class NoIndex(Exception):
-    """광고명 색인이 없음."""
+    pass
 
 
 def _vote(neighbors: list[dict]) -> tuple[str, float, dict[str, float]]:
@@ -74,5 +69,4 @@ def classify(name: str, use_llm: bool = True) -> dict:
 
 
 def classify_zero_shot(name: str) -> str | None:
-    """비교용: 검색 없이 LLM만으로 분류."""
     return _ask_llm(clean_name(name), None)

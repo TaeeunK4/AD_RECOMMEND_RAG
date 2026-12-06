@@ -1,4 +1,4 @@
-"""Chroma 벡터 저장소. 컬렉션 두 개: 광고명(분류 근거), 분석 문서(Q&A 근거)."""
+"""Chroma 저장소: 광고명 · 분석 문서 컬렉션."""
 
 from django.conf import settings
 
@@ -22,7 +22,6 @@ def reset_client(new=None) -> None:
 
 def rebuild(name: str, ids: list[str], embeddings: list[list[float]], documents: list[str],
             metadatas: list[dict]) -> int:
-    """컬렉션을 지우고 새로 채운다 (코사인 거리)."""
     c = client()
     if name in [col.name for col in c.list_collections()]:
         c.delete_collection(name)
@@ -34,7 +33,6 @@ def rebuild(name: str, ids: list[str], embeddings: list[list[float]], documents:
 
 
 def search(name: str, embedding: list[float], k: int) -> list[dict]:
-    """[{id, document, metadata, similarity}] 가까운 순."""
     try:
         col = client().get_collection(name)
     except Exception:

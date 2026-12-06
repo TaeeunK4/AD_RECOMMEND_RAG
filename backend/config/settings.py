@@ -1,15 +1,15 @@
-"""Django 설정. 값은 저장소 루트의 .env에서 읽는다 (없어도 동작)."""
+"""Django 설정. 값은 저장소 루트의 .env에서 읽는다."""
 
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent          # backend/
-ROOT_DIR = BASE_DIR.parent                                 # 저장소 루트
+BASE_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BASE_DIR.parent
 load_dotenv(ROOT_DIR / ".env")
 
-DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))  # DB · 색인 · 모델 (git 제외)
+DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-secret-key")
@@ -51,7 +51,6 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "api.errors.exception_handler",
 }
 
-# ── RAG · LLM ──
 CHROMA_DIR = DATA_DIR / "chroma"
 MODEL_DIR = DATA_DIR / "models"
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small")

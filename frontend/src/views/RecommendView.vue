@@ -1,5 +1,5 @@
 <script setup>
-/** 새 광고 → 매체 12개 예측(80% 범위) · 최선일 확률 · 첫날 예산 · 근거가 된 비슷한 과거 광고. 자연어로도 입력할 수 있다. */
+/** 매체 추천: 예측 · 80% 범위 · 최선일 확률 · 첫날 예산 · 근거 광고. 자연어 입력 지원. */
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client.js'
@@ -13,7 +13,7 @@ const form = reactive({
 })
 const message = ref('4분기에 안드로이드로 블록 퍼즐 게임 신작 퀴즈 광고를 저녁에 시작하려고 해요. 예산은 300만 원이에요.')
 const result = ref(null)
-const story = ref(null)          // 자연어 추천의 설명과 가정
+const story = ref(null)
 const error = ref('')
 const loading = ref('')
 const selects = ['shape', 'os_type', 'start_quarter', 'start_time', 'rejoin_type']

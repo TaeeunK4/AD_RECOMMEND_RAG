@@ -1,7 +1,4 @@
-"""학습 실행: 가설 검정 → 과거 / 신규 나누기 → 신규 광고 예측 평가 · 서비스 방법 선택 → 예산 배분 시뮬레이션 → 분석 문서.
-
-결과는 한 트랜잭션으로 바꿔 넣는다. 중간에 실패하면 이전 결과가 그대로 남는다.
-"""
+"""학습 실행. 결과는 한 트랜잭션으로 바꿔 넣는다."""
 
 from pathlib import Path
 
@@ -22,7 +19,6 @@ PREDICTOR_FILE = "predictor.joblib"
 
 
 def load_frame() -> pd.DataFrame:
-    """가설 검정용: 성과 행 + 광고 속성. 산업군을 알 수 없는 광고(기타)는 뺀다."""
     rows = Report.objects.exclude(ad__industry=INDUSTRY_OTHER).values(
         "mda", "cvr", "eff", "ats", "ad__industry", "ad__os_type", "ad__start_quarter", "ad__rejoin_type",
         "ad__limit_type", "ad__shape", "ad__start_time")
@@ -32,7 +28,6 @@ def load_frame() -> pd.DataFrame:
 
 
 def split_periods(ads: pd.DataFrame) -> pd.DataFrame:
-    """시작일 순 앞 80%는 과거, 뒤 20%는 신규. 신규 광고는 상품이 과거에 있었는지 표시한다."""
     ads = ads.sort_values(["start_date", "key"]).reset_index(drop=True)
     cut = int(len(ads) * (1 - NEW_SHARE))
     ads["period"] = np.where(ads.index < cut, "past", "new")

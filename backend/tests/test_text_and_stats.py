@@ -9,7 +9,7 @@ from rag.text import clean_name
 def test_clean_name_strips_noise():
     assert clean_name("[정답입력] 첨단 파스타 맛집(3)") == "첨단 파스타 맛집"
     assert clean_name("삼성 판매자더보기 클릭 2080 맞추기 12.2") == "삼성 2080"
-    assert clean_name("[정답입력]") == "[정답입력]"           # 다 지워지면 원문 유지
+    assert clean_name("[정답입력]") == "[정답입력]"
 
 
 def test_method_choice():

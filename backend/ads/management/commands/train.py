@@ -1,4 +1,4 @@
-"""가설 검정 → 신규 광고 예측 평가 · 서비스 방법 선택 → 예산 배분 시뮬레이션 → 분석 문서."""
+"""가설 검정 → 신규 광고 예측 평가 → 예산 배분 시뮬레이션 → 분석 문서."""
 
 from django.conf import settings
 from django.core.management.base import BaseCommand

@@ -1,5 +1,3 @@
-"""LLM 호출 설정. 실제 네트워크 없이 클라이언트 설정과 빈 응답 처리만 확인한다."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -36,7 +34,7 @@ def test_complete_adds_headroom_and_treats_empty_answer_as_none(fake_key, monkey
     monkeypatch.setattr(llm, "_client", client)
     assert llm.complete("sys", "user", max_tokens=20) is None
     assert sent["max_tokens"] == 20 + llm.REASONING_HEADROOM
-    assert "temperature" not in sent                     # 이 모델은 temperature를 받지 않는다
+    assert "temperature" not in sent
 
 
 def test_citations_removed_from_answer_but_kept_as_sources():

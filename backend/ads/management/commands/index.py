@@ -1,4 +1,4 @@
-"""RAG 색인: 광고명 색인 → 분류 평가 → 분석 문서 색인 (평가 결과 문서까지 포함)."""
+"""광고명 · 분석 문서 색인과 산업군 분류 평가."""
 
 from django.core.management.base import BaseCommand
 

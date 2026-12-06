@@ -1,4 +1,4 @@
-"""가상 광고 데이터를 만들어 DB에 넣는다 (기존 광고 데이터는 지운다)."""
+"""가상 광고 데이터를 만들어 DB에 넣는다."""
 
 from django.core.management.base import BaseCommand
 from django.db import transaction

@@ -1,11 +1,4 @@
-"""분석 결과 Q&A.
-
-학습 결과로 만든 분석 문서(예측 방법 비교 · 범위 검증 · 예산 배분 · 검정 · 분류 평가)에서 질문과 가까운 문서를 찾아 답한다.
-- LLM이 있으면 찾은 문서만 근거로 답하게 한다. 모델이 문장 끝에 단 문서 번호로 실제 쓴 근거만 출처로 고르고,
-  답에서는 번호를 지워 자연스러운 문장만 남긴다.
-- LLM이 없거나 실패하면 찾은 문서를 그대로 보여 준다.
-- 가까운 문서가 없으면 지어내지 않고 답할 수 없다고 말한다. 유사도만으로 거르지 못한 질문은 LLM이 문서 밖 내용이라고 답한다.
-"""
+"""분석 문서를 근거로 답하는 Q&A. 근거가 없으면 답하지 않는다."""
 
 import re
 
@@ -13,8 +6,8 @@ from rag import llm, store
 from rag.embedder import get_embedder
 
 K = 4
-MIN_SIMILARITY = 0.82            # e5 유사도는 무관한 문장도 0.75~0.8이 나와 기준을 높게 잡는다
-MAX_GAP = 0.04                   # 가장 가까운 문서와 차이가 큰 문서는 근거에서 뺀다
+MIN_SIMILARITY = 0.82  # e5는 무관한 문장도 유사도가 높게 나와 기준을 높게 잡는다
+MAX_GAP = 0.04
 NOT_FOUND = "분석 문서에는 그 내용이 없어요."
 CITATION = re.compile(r"\s*\[([\w-]+)\]")
 
@@ -27,7 +20,6 @@ SYSTEM = f"""너는 광고 성과 분석 결과를 설명해 주는 동료야.
 
 
 def strip_citations(text: str) -> tuple[str, set[str]]:
-    """(번호를 지운 답, 인용한 문서 번호)"""
     cited = set(CITATION.findall(text))
     clean = CITATION.sub("", text)
     clean = re.sub(r"[ \t]+([.,!?])", r"\1", clean)

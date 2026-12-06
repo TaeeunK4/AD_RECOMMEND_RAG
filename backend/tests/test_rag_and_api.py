@@ -21,7 +21,7 @@ def test_classify_uses_neighbors_as_evidence():
 
 def test_evaluation_recorded_without_llm():
     evals = list(ClassifierEval.objects.values_list("method", flat=True))
-    assert evals == ["knn"]                                   # 키가 없으면 검색 투표만
+    assert evals == ["knn"]
 
 
 def test_meta_and_recommend_api(api):
@@ -31,7 +31,7 @@ def test_meta_and_recommend_api(api):
                                       "start_quarter": "1Q", "goal": "eff"}, format="json")
     body = res.json()
     assert res.status_code == 200 and body["goal"] == "eff" and len(body["media"]) == 12
-    assert body["ad"]["industry"] and body["assumptions"]               # 산업군을 비우면 광고명으로 분류
+    assert body["ad"]["industry"] and body["assumptions"]
 
 
 def test_plan_without_llm_is_unavailable(api):
@@ -59,7 +59,7 @@ def test_name_index_has_unique_names_and_guide_entries():
     from rag import guide, store
     docs = store.client().get_collection(store.AD_NAMES).get(include=["documents", "metadatas"])
     ad_texts = [d for d, m in zip(docs["documents"], docs["metadatas"]) if m["source"] == "ad"]
-    assert len(ad_texts) == len(set(ad_texts))                # 같은 아이템 변형은 하나만
+    assert len(ad_texts) == len(set(ad_texts))
     assert sum(m["source"] == "guide" for m in docs["metadatas"]) == len(guide.entries())
 
 

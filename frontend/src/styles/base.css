@@ -1,4 +1,4 @@
-/* 전역 기본 스타일과 공용 클래스. 화면별 스타일은 각 화면의 scoped CSS에 둔다. */
+/* 전역 기본 스타일과 공용 클래스 */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 
@@ -32,7 +32,6 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
 button, input, textarea, select { font: inherit; letter-spacing: inherit; }
 :focus-visible { outline: 2px solid var(--accent-3); outline-offset: 2px; }
 
-/* 본문 영역 */
 .page { max-width: var(--content-max); padding: var(--space-10) var(--space-10) 64px; }
 .page-head { display: grid; gap: var(--space-3); margin-bottom: var(--space-8); }
 .page-head p { color: var(--text-2); max-width: 680px; }
@@ -47,10 +46,8 @@ button, input, textarea, select { font: inherit; letter-spacing: inherit; }
 .grid-2 { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .stack { display: grid; gap: var(--space-4); }
 
-/* 라임 타일 */
 .tile { background: var(--accent-1); border-radius: var(--radius-md); padding: var(--space-5); box-shadow: var(--shadow-card); color: var(--text-heading); }
 
-/* 입력 */
 .field { display: grid; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-2); margin-bottom: var(--space-4); }
 .field > span:first-child { font-weight: var(--fw-medium); color: var(--text-heading); }
 select, input[type="text"], input[type="number"], textarea {
@@ -59,7 +56,6 @@ select, input[type="text"], input[type="number"], textarea {
 }
 select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent-3); background: var(--white); }
 
-/* 버튼: 라임 기본 → 녹색 호버 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: 38px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-sm);
@@ -71,7 +67,6 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 .btn.ghost { background: transparent; border: 1px solid var(--divider); }
 .btn.block { width: 100%; }
 
-/* 선택 버튼 묶음 */
 .seg { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .seg button {
   padding: 7px 12px; border: 1px solid var(--divider); border-radius: 999px; background: var(--white);
@@ -80,7 +75,6 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 .seg button:hover { border-color: var(--accent-3); }
 .seg button.on { background: var(--bg-1); border-color: var(--bg-1); color: var(--accent-1); font-weight: var(--fw-medium); }
 
-/* 칩 */
 .chip {
   display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-caption);
   font-weight: var(--fw-medium); white-space: nowrap; background: var(--surface-muted); color: var(--text-2);
@@ -92,19 +86,16 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 button.chip { border: 1px solid var(--divider); background: var(--white); cursor: pointer; font-weight: var(--fw-light); font-size: var(--fs-small); padding: 5px 11px; }
 button.chip:hover { border-color: var(--accent-3); color: var(--text-heading); }
 
-/* 안내 · 오류 */
 .notice { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--accent-1-soft); color: var(--text-heading); font-size: var(--fs-small); line-height: 1.6; }
 .notice + .notice { margin-top: var(--space-2); }
 .error { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); }
 
-/* 표 */
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--text-heading); font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--text-heading); }
 td { padding: 11px 10px; border-bottom: 1px solid var(--divider); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr:last-child td { border-bottom: 0; }
 
-/* 막대 */
 .bar { height: 6px; background: var(--divider); border-radius: 999px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--accent-3); border-radius: 999px; }
 .tile .bar { background: rgb(57 69 8 / 15%); }

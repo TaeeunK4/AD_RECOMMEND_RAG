@@ -1,5 +1,5 @@
 <script setup>
-/** 검증 결과: 신규 광고 예측 방법 비교, 80% 범위 검증, 예산 배분 시뮬레이션, 가설 검정, 산업군 분류. */
+/** 검증 결과: 예측 방법 비교, 80% 범위, 예산 배분, 가설 검정, 분류. */
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client.js'
 import { LABEL, METHOD_KO, POLICY_KO, PRED_KO, SUBSET_KO, num, pct, pval } from '../format.js'
@@ -23,7 +23,6 @@ const testRows = computed(() => {
   return Object.entries(byIv).map(([iv, dvs]) => ({ iv, dvs }))
 })
 
-// 일차별 누적 전환 (최적 배분의 14일 총 전환 = 100%)
 const W = 640, H = 220, P = 36
 const curvePath = (curve) => curve.map((v, i) => {
   const x = P + (i / (curve.length - 1)) * (W - 2 * P)

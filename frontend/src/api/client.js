@@ -1,4 +1,4 @@
-/** API 호출. 서버 오류 형식 { error: { code, message } }을 ApiError로 바꾼다. */
+/** API 호출. 서버 오류 형식을 ApiError로 바꾼다. */
 export class ApiError extends Error {
   constructor(code, message, status) {
     super(message)

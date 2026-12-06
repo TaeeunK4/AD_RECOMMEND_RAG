@@ -1,4 +1,4 @@
-"""테스트 공통: 임시 데이터 폴더, 가짜 임베딩, 작은 가상 데이터로 한 번 학습한 DB."""
+"""테스트 공통: 가짜 임베딩, 임시 폴더, 작은 가상 데이터로 한 번 학습한 DB."""
 
 import hashlib
 import math
@@ -11,7 +11,6 @@ from rag.embedder import set_embedder
 
 
 class FakeEmbedder:
-    """글자 2-gram 해시 벡터. 글자가 겹칠수록 가깝다 (실제 모델 없이 검색 흐름을 확인)."""
     dim = 256
 
     def _vec(self, text: str) -> list[float]:
@@ -31,10 +30,9 @@ class FakeEmbedder:
 
 @pytest.fixture(scope="session")
 def django_db_setup(django_db_setup, django_db_blocker, tmp_path_factory):
-    """세션에 한 번: 작은 데이터 생성 → 학습 → 색인 (평가는 빠르게 건너뜀)."""
     from django.conf import settings
     settings.CHROMA_DIR = tmp_path_factory.mktemp("chroma")
-    settings.MODEL_DIR = tmp_path_factory.mktemp("models")       # 실제 학습 결과를 덮어쓰지 않게
+    settings.MODEL_DIR = tmp_path_factory.mktemp("models")  # 실제 학습 결과를 덮어쓰지 않게
     settings.LLM["api_key"] = ""
     store.reset_client()
     set_embedder(FakeEmbedder())

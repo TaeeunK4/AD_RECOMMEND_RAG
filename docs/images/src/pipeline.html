@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>pipeline</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 1760px; }
+  .stage { border: 1px solid var(--divider); border-radius: 12px; padding: 24px 28px; margin-bottom: 18px; }
+  .stage h2 { font-weight: 300; font-size: 26px; letter-spacing: -1px; color: var(--olive); }
+  .stage h2 small { font-size: 13px; color: var(--text-2); margin-left: 10px; letter-spacing: 0; }
+  .stage .sub { font-size: 12px; color: var(--text-2); margin: 6px 0 18px; font-weight: 300; }
+  .results { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .result { background: var(--olive); border-radius: 10px; padding: 18px 20px; color: #f3f6e8; }
+  .result p { font-size: 12px; color: var(--on-dark-muted); font-weight: 300; }
+  .result b { display: block; font-size: 32px; font-weight: 300; letter-spacing: -1px; color: var(--lime); margin: 8px 0 6px; }
+  .result span { font-size: 11px; color: var(--on-dark-muted); font-weight: 300; line-height: 1.4; }
+  .down { text-align: center; color: var(--green-3); font-size: 13px; font-weight: 500; margin: -6px 0 12px; }
+</style></head>
+<body>
+  <div class="head">
+    <h1>광고 한 건이 <em>매체 추천</em>이 되기까지</h1>
+    <p>학습은 관리 명령으로 한 번 돌려 결과를 저장하고, 요청이 오면 저장된 모델로 계산만 한다</p>
+  </div>
+
+  <section class="stage">
+    <h2>학습 · 평가<small>python manage.py train · index</small></h2>
+    <p class="sub">평가 방법과 판단 기준은 결과를 보기 전에 docs/evaluation-plan.md에 정했다</p>
+    <div class="flow">
+      <div class="node"><b>가상 데이터</b><span>광고 1,600건<br>성과 5.6만 행</span></div><span class="to">→</span>
+      <div class="node"><b>시작일로 나누기</b><span>과거 80% · 신규 20%<br>재집행 · 신상품 구분</span></div><span class="to">→</span>
+      <div class="node"><b>과거로 학습</b><span>회귀 · 이웃 보정<br>CatBoost · 기준선</span></div><span class="to">→</span>
+      <div class="node"><b>신규로 평가</b><span>RMSE · 로그 손실<br>1순위 적중 · 범위 포함률</span></div><span class="to">→</span>
+      <div class="node dark"><b>방법 선택</b><span>최저보다 2% 넘게 나쁘지 않은<br>가장 단순한 방법</span></div><span class="to">→</span>
+      <div class="node"><b>예산 시뮬레이션</b><span>정책 4개 × 14일<br>최적 배분과 비교</span></div><span class="to">→</span>
+      <div class="node"><b>문서 · 색인</b><span>분석 문서 · 광고명<br>Chroma · e5</span></div>
+    </div>
+  </section>
+
+  <p class="down">↓ predictor.joblib · SQLite · Chroma에 저장</p>
+
+  <section class="stage">
+    <h2>추천 요청 한 건<small>POST /api/plan · /api/recommend</small></h2>
+    <p class="sub">LLM은 조건을 뽑고 설명만 한다. 숫자는 모두 모델이 계산한다</p>
+    <div class="flow">
+      <div class="node"><b>자연어 요청</b><span>"퍼즐 게임 퀴즈 광고,<br>예산 300만 원"</span></div><span class="to">→</span>
+      <div class="node dark"><b>조건 추출</b><span>LLM → JSON<br>허용 값 검증 · 기본값</span></div><span class="to">→</span>
+      <div class="node"><b>비슷한 과거 광고</b><span>광고명 임베딩<br>10개 잔차 가중 평균</span></div><span class="to">→</span>
+      <div class="node"><b>매체 12개 예측</b><span>회귀 + 이웃 보정<br>80% 범위</span></div><span class="to">→</span>
+      <div class="node"><b>최선일 확률</b><span>공통 · 매체별 오차<br>4,000번 뽑기</span></div><span class="to">→</span>
+      <div class="node"><b>첫날 예산</b><span>최선일 확률 비율<br>5% 미만 제외</span></div><span class="to">→</span>
+      <div class="node dark"><b>설명</b><span>LLM 해요체<br>숫자 대조 · 실패 시 기본 문장</span></div>
+    </div>
+    <p class="legend"><i style="background:var(--olive)"></i>LLM 또는 규칙 판단　<i style="background:var(--lime)"></i>모델 계산</p>
+  </section>
+
+  <p class="label" style="margin-top:28px">결과 (가상 데이터, 신규 광고 320건)</p>
+  <div class="results">
+    <div class="result"><p>재집행 광고 RMSE</p><b>0.128 → 0.063</b><span>비슷한 광고 보정으로 절반<br>신상품은 효과 없음 (예상대로)</span></div>
+    <div class="result"><p>80% 범위 포함률</p><b>82%</b><span>기준 70~90% 안<br>재집행 82% · 신상품 81%</span></div>
+    <div class="result"><p>Thompson sampling</p><b>99.3%</b><span>최적 배분 대비 전환<br>고정 89.3% · 균등 59.8%</span></div>
+    <div class="result"><p>산업군 분류</p><b>98.3%</b><span>검색 + LLM<br>검색 투표만 81.9%</span></div>
+  </div>
+</body></html>

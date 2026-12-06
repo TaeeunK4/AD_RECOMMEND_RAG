@@ -1,4 +1,4 @@
-"""산업군 분류 가이드. 각 항목을 라벨이 붙은 예시로 색인해, 처음 보는 광고명도 의미가 가까운 가이드 항목을 찾게 한다."""
+"""산업군 기준 문구. 라벨 붙은 예시로 색인한다."""
 
 GUIDE = {
     "금융/보험": ["은행", "카드", "증권", "보험", "핀테크"],
@@ -15,5 +15,4 @@ GUIDE = {
 
 
 def entries() -> list[tuple[str, str]]:
-    """[(가이드 문구, 산업군)]"""
     return [(term, industry) for industry, terms in GUIDE.items() for term in terms]

@@ -1,5 +1,5 @@
 <script setup>
-/** 분석 결과 Q&A. 답과 함께 근거 문서를 보여 준다. 추천 화면에서 질문을 넘겨받을 수 있다. */
+/** 분석 Q&A: 답과 근거 문서. */
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client.js'

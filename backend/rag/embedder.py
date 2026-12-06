@@ -1,8 +1,4 @@
-"""문장 임베딩 (multilingual-e5, 로컬 CPU).
-
-e5는 입력 앞에 "query: " / "passage: "를 붙여야 성능이 나온다.
-모델은 처음 쓸 때 한 번만 불러오고, 테스트에서는 set_embedder로 가짜를 끼운다.
-"""
+"""multilingual-e5 임베딩 (query · passage 접두어)."""
 
 from functools import lru_cache
 

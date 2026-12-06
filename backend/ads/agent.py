@@ -1,7 +1,4 @@
-"""자연어 광고 설명 → 조건 추출(LLM) → 추천 계산 → 쉬운 설명(LLM).
-
-LLM은 숫자를 만들지 않는다. 설명에 나온 숫자가 계산 결과에 없는 값이면 설명을 버리고 정해진 문장으로 바꾼다.
-"""
+"""자연어 요청 → LLM 조건 추출 → 추천 계산 → LLM 설명. 설명에 계산에 없는 숫자가 있으면 정해진 문장으로 바꾼다."""
 
 import json
 import re
@@ -41,7 +38,6 @@ EXPLAIN = """너는 광고 집행을 도와주는 동료야. [계산 결과]만 
 
 
 def with_ro(word: str) -> str:
-    """받침이 있으면 '으로', 없거나 ㄹ이면 '로'. 괄호 안 영문은 건너뛴다."""
     last = re.sub(r"\([^)]*\)$", "", word)[-1:]
     jong = (ord(last) - 0xAC00) % 28 if "가" <= last <= "힣" else 0
     return f"{word}{'으로' if jong not in (0, 8) else '로'}"
@@ -66,7 +62,6 @@ def current_quarter(today: date | None = None) -> str:
 
 
 def extract(message: str) -> tuple[dict, list[str]]:
-    """(광고 조건 + goal + budget, 가정한 내용)"""
     raw = _parse_json(llm.complete(EXTRACT, message, max_tokens=300))
     ad, notes = {}, []
     for key, allowed in FIELDS.items():
@@ -89,7 +84,6 @@ def extract(message: str) -> tuple[dict, list[str]]:
 
 
 def facts_text(res: dict, notes: list[str]) -> str:
-    """설명에 쓸 수 있는 숫자를 모두 이 문자열에 담는다."""
     pct = lambda v: f"{v * 100:.1f}%"
     lines = [f"광고: {res['ad']['name']} ({res['ad']['industry']}, {res['ad']['shape']}, {res['ad']['os_type']})",
              f"목표: {res['goal_label']}"]
@@ -120,7 +114,6 @@ def template(res: dict, notes: list[str]) -> str:
 
 
 def check_numbers(text: str, facts: str) -> list[str]:
-    """설명에 나온 숫자 중 계산 결과에 없는 것"""
     allowed = {n.replace(",", "") for n in NUMBER.findall(facts)} | {str(i) for i in range(1, 13)}
     return [n for n in NUMBER.findall(text) if n.replace(",", "") not in allowed]
 

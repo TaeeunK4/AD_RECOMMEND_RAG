@@ -1,5 +1,3 @@
-"""자연어 추천. LLM 응답은 가짜로 바꿔 끼운다."""
-
 import json
 
 import pytest

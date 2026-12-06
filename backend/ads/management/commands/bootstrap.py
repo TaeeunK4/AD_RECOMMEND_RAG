@@ -1,4 +1,4 @@
-"""처음 한 번: DB 준비 → 가상 데이터 → 학습 → 색인 · 평가."""
+"""처음 한 번: DB 준비 → 가상 데이터 → 학습 → 색인."""
 
 from django.core.management import call_command
 from django.core.management.base import BaseCommand

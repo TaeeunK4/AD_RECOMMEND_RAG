@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>architecture</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 1760px; }
+  .grid { display: grid; grid-template-columns: 360px 48px 290px 48px minmax(0, 1fr); align-items: stretch; }
+  .arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--green-3); font-size: 22px; }
+  .arrow small { text-align: center; line-height: 1.4; font-size: 10px; font-weight: 500; color: var(--green-2); }
+
+  .front { background: var(--olive); border-radius: 12px; padding: 28px 24px; color: #f3f6e8; }
+  .front h2 { font-weight: 300; font-size: 30px; letter-spacing: -1px; }
+  .front h2 em { font-style: normal; color: var(--lime); }
+  .front .sub { font-size: 12px; color: var(--on-dark-muted); margin: 8px 0 22px; font-weight: 300; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { background: var(--green-3); border-radius: 6px; padding: 16px 12px; min-height: 118px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .tile b { font-weight: 500; font-size: 15px; color: #fff; }
+  .tile span { font-size: 11px; color: var(--lime); margin-top: 6px; line-height: 1.4; font-weight: 300; }
+  .front .note { margin-top: 18px; font-size: 11px; color: var(--on-dark-muted); line-height: 1.55; font-weight: 300; }
+
+  .api { display: flex; flex-direction: column; gap: 10px; }
+  .api h2 { font-weight: 300; font-size: 30px; letter-spacing: -1px; color: var(--olive); }
+  .api .sub { font-size: 12px; color: var(--text-2); margin: 2px 0 6px; font-weight: 300; }
+  .bento { background: var(--lime); border-radius: 8px; padding: 14px 16px; flex: 1; }
+  .bento b { display: block; font-weight: 500; font-size: 15px; color: var(--olive); }
+  .bento span { display: block; font-size: 11px; color: var(--olive); opacity: .8; margin-top: 6px; line-height: 1.4; font-weight: 300; }
+
+  .back { border: 1px solid var(--divider); border-radius: 12px; padding: 24px 28px; }
+  .back h2 { font-weight: 300; font-size: 30px; letter-spacing: -1px; color: var(--olive); }
+  .back .sub { font-size: 12px; color: var(--text-2); margin: 6px 0 22px; font-weight: 300; }
+  .back .flow { margin-bottom: 24px; }
+  .back .node { border-radius: 999px; padding: 10px 6px; }
+  .row { display: grid; gap: 10px; margin-bottom: 22px; }
+  .row.four { grid-template-columns: repeat(4, 1fr); }
+  .row.last { margin-bottom: 0; }
+  .tool { background: var(--olive); border-radius: 8px; padding: 16px 14px; min-height: 104px; }
+  .tool b { display: block; font-size: 14px; font-weight: 500; color: #fff; }
+  .tool span { display: block; font-size: 11px; color: var(--lime); margin-top: 6px; line-height: 1.45; font-weight: 300; }
+  .store { background: #f6f7f2; border-radius: 8px; padding: 14px 16px; }
+  .store b { display: block; font-size: 14px; font-weight: 500; color: var(--olive); }
+  .store span { display: block; font-size: 11px; color: var(--text-2); margin-top: 6px; line-height: 1.45; font-weight: 300; }
+  .store.hl { background: var(--lime-soft); }
+</style></head>
+<body>
+  <div class="head">
+    <h1>화면 · API · <em>백엔드</em> 구조</h1>
+    <p>화면은 API만 부르고, API는 저장된 학습 결과로 계산한다. LLM이 없어도 자연어 입력을 뺀 모든 기능이 동작한다</p>
+  </div>
+
+  <div class="grid">
+    <section class="front">
+      <h2>Front<em>end</em></h2>
+      <p class="sub">Vue 3 · Vite · Vue Router</p>
+      <div class="tiles">
+        <div class="tile"><b>집행 추천</b><span>말로 설명 · 조건 입력<br>범위 막대 · 첫날 예산<br>근거 광고</span></div>
+        <div class="tile"><b>산업군 분류</b><span>광고명 → 산업군<br>득표 막대 · 근거 이웃</span></div>
+        <div class="tile"><b>분석 Q&A</b><span>근거 문서로 해요체 답변<br>출처 펼쳐 보기</span></div>
+        <div class="tile"><b>검증 결과</b><span>방법 비교 · 범위 포함률<br>정책별 누적 곡선</span></div>
+      </div>
+      <p class="note">LLM 설명은 "숫자 확인됨" 또는<br>"기본 설명"으로 출처를 함께 표시</p>
+    </section>
+
+    <div class="arrow">⇄<small>REST<br>JSON</small></div>
+
+    <section class="api">
+      <h2>API</h2>
+      <p class="sub">Django 5.2 · DRF</p>
+      <div class="bento"><b>POST /api/recommend</b><span>조건 → 매체 12개 예측 · 범위 · 최선일 확률 · 예산 · 근거</span></div>
+      <div class="bento"><b>POST /api/plan</b><span>자연어 → 조건 추출 → 추천 → 설명, 가정한 조건 안내</span></div>
+      <div class="bento"><b>POST /api/classify · ask</b><span>산업군 분류, 분석 문서 Q&A</span></div>
+      <div class="bento"><b>GET /api/meta · insights</b><span>선택지 · 준비 상태, 평가 · 시뮬레이션 결과</span></div>
+    </section>
+
+    <div class="arrow">⇄<small>계산</small></div>
+
+    <section class="back">
+      <h2>Backend</h2>
+      <p class="sub">Python 3.11 · pandas · scikit-learn · CatBoost · Chroma · multilingual-e5</p>
+
+      <p class="label">학습 파이프라인 (관리 명령)</p>
+      <div class="flow">
+        <div class="node"><b>synth</b><span>가상 데이터</span></div><span class="to">→</span>
+        <div class="node"><b>stats</b><span>가설 검정</span></div><span class="to">→</span>
+        <div class="node dark"><b>predictor</b><span>학습 · 평가 · 범위</span></div><span class="to">→</span>
+        <div class="node"><b>simulate</b><span>예산 배분 정책</span></div><span class="to">→</span>
+        <div class="node"><b>reports</b><span>분석 문서</span></div><span class="to">→</span>
+        <div class="node"><b>index</b><span>색인 · 분류 평가</span></div>
+      </div>
+
+      <p class="label">서비스 모듈</p>
+      <div class="row four">
+        <div class="tool"><b>recommend</b><span>이웃 잔차 → 매체 12개 예측<br>80% 범위 · 최선일 확률<br>첫날 예산 · 근거 광고</span></div>
+        <div class="tool"><b>agent</b><span>LLM 조건 추출 · 검증<br>LLM 설명<br>숫자 대조 · 기본 문장</span></div>
+        <div class="tool"><b>classifier</b><span>수식어 제거 → 이웃 8개 투표<br>득표율 낮으면 LLM 재판단</span></div>
+        <div class="tool"><b>qa</b><span>유사도 0.82 이상 문서만 근거<br>근거 없으면 답하지 않음</span></div>
+      </div>
+
+      <p class="label">저장소 · LLM</p>
+      <div class="row four last">
+        <div class="store"><b>SQLite</b><span>광고 · 성과<br>검정 · 평가 · 시뮬레이션 결과</span></div>
+        <div class="store"><b>predictor.joblib</b><span>회귀 · 이웃 풀<br>오차 크기 · 클릭당 비용</span></div>
+        <div class="store"><b>Chroma</b><span>광고명 · 산업군 기준 문구<br>분석 문서</span></div>
+        <div class="store hl"><b>LLM (선택)</b><span>OpenAI 호환 경로<br>실패하면 None → LLM 없이 진행</span></div>
+      </div>
+    </section>
+  </div>
+</body></html>

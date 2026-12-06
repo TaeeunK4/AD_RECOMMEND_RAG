@@ -1,5 +1,5 @@
 <script setup>
-/** 광고명 → 산업군. 비슷한 광고명(근거)과 투표 결과를 함께 보여 준다. */
+/** 광고명 → 산업군, 투표 결과와 근거 광고명. */
 import { ref } from 'vue'
 import { api } from '../api/client.js'
 import { meta } from '../api/meta.js'

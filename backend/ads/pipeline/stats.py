@@ -1,8 +1,4 @@
-"""가설 검정: 변수별로 성과 지표 평균이 집단 간에 다른지 확인한다.
-
-분포가 크게 치우치면 Kruskal-Wallis, 등분산이 아니면 Welch ANOVA, 그 외에는 ANOVA.
-행이 많으면 작은 차이도 유의해지므로 p 값과 효과 크기를 함께 본다.
-"""
+"""가설 검정: 분포에 따라 ANOVA · Welch ANOVA · Kruskal-Wallis를 고르고 효과 크기를 함께 본다."""
 
 from dataclasses import dataclass
 
@@ -12,7 +8,7 @@ from scipy import stats
 
 ALPHA = 0.05
 SKEW_LIMIT = 2.0
-EFFECT_CUTS = [(0.01, "VERY SMALL"), (0.06, "SMALL"), (0.14, "MEDIUM")]   # 이상이면 LARGE (Cohen 기준)
+EFFECT_CUTS = [(0.01, "VERY SMALL"), (0.06, "SMALL"), (0.14, "MEDIUM")]
 
 
 @dataclass(frozen=True)
@@ -41,7 +37,6 @@ class TestResult:
 
 
 def welch_anova(groups: list[np.ndarray]) -> tuple[float, float]:
-    """Welch의 이분산 ANOVA. (F, p)"""
     k = len(groups)
     n = np.array([len(g) for g in groups], dtype=float)
     means = np.array([g.mean() for g in groups])
@@ -87,5 +82,4 @@ def run_all(df: pd.DataFrame, ivs: list[str], dvs: list[str]) -> list[TestResult
 
 
 def kept_variables(results: list[TestResult], ivs: list[str]) -> list[str]:
-    """모든 지표에서 귀무가설을 기각하고 효과 크기가 VERY SMALL이 아닌 변수만 라벨에 쓴다."""
     return [iv for iv in ivs if all(r.meaningful for r in results if r.iv == iv)]

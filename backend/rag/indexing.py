@@ -1,10 +1,4 @@
-"""색인 만들기와 분류 평가.
-
-- 광고명 색인: 학습용(train) 광고명과 분류 가이드 항목. 평가용(test) 광고는 색인에 없어야 정확도가 공정하다.
-  정리한 이름이 같은 광고는 하나만 넣는다. 같은 아이템의 변형이 이웃을 모두 차지하면 투표가 한쪽으로 쏠린다.
-- 분석 문서 색인: 학습 결과로 만든 문서 전부.
-- 평가: 평가용 광고로 방법별 정확도와 macro F1을 잰다. LLM 키가 없으면 검색 투표만 잰다.
-"""
+"""광고명 · 분석 문서 색인과 분류 평가."""
 
 from sklearn.metrics import accuracy_score, classification_report, f1_score
 
@@ -14,7 +8,7 @@ from rag import classifier, guide, llm, store
 from rag.embedder import get_embedder
 from rag.text import clean_name
 
-MAX_LLM_ZERO = 200                 # LLM 단독 비교는 호출 수가 많아 표본만
+MAX_LLM_ZERO = 200
 
 
 def index_ad_names() -> int:

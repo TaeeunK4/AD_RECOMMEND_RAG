@@ -1,4 +1,4 @@
-"""새 광고 → 매체 12개 전환율 예측과 80% 범위, 각 매체가 최선일 확률, 첫날 예산 배분, 근거가 된 비슷한 과거 광고."""
+"""새 광고 → 매체 12개 예측 · 80% 범위 · 최선일 확률 · 첫날 예산 · 근거 광고."""
 
 from pathlib import Path
 
@@ -16,7 +16,7 @@ from rag.embedder import get_embedder
 from rag.text import clean_name
 
 SAMPLES = 4000
-MIN_SHARE = 0.05          # 최선일 확률이 이보다 낮은 매체는 첫날 예산에서 뺀다
+MIN_SHARE = 0.05  # 최선일 확률이 이보다 낮은 매체는 첫날 예산에서 뺀다
 N_EVIDENCE = 5
 _cache: dict = {}
 
@@ -53,7 +53,6 @@ def _evidence(pred, nb: dict, base_top: float) -> list[dict]:
 
 
 def recommend(ad: dict, goal: str = "cvr", budget: int | None = None, seed: int = 0) -> dict:
-    """ad: name, industry, shape, os_type, start_quarter, rejoin_type, start_time"""
     pred = load_predictor()
     q = np.asarray(get_embedder().queries([clean_name(ad["name"])]), dtype=float)
     q /= np.linalg.norm(q, axis=1, keepdims=True)

@@ -1,0 +1,31 @@
+/* README 그림 공통 스타일: 화면과 같은 올리브 · 라임 색과 G마켓 산스 */
+@font-face { font-family: "GmarketSans"; font-weight: 300;
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansLight.woff") format("woff"); }
+@font-face { font-family: "GmarketSans"; font-weight: 500;
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff") format("woff"); }
+@font-face { font-family: "GmarketSans"; font-weight: 700;
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff") format("woff"); }
+
+:root {
+  --olive: #394508; --lime: #d2fd9c; --lime-soft: #ecfed6; --green-2: #77912a; --green-3: #619111;
+  --text-2: #5d5d5d; --divider: #e9e9e9; --on-dark-muted: #c5cfa3;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; }
+body { word-break: keep-all; font-family: "GmarketSans", "Malgun Gothic", sans-serif; color: #000; padding: 56px 64px 64px; -webkit-font-smoothing: antialiased; }
+.head { text-align: center; margin-bottom: 40px; }
+.head h1 { font-weight: 300; font-size: 42px; letter-spacing: -1.5px; color: var(--olive); line-height: 1.1; }
+.head h1 em { font-style: normal; color: var(--green-3); }
+.head p { margin-top: 14px; font-size: 15px; font-weight: 300; color: var(--text-2); }
+.label { font-size: 12px; font-weight: 500; color: var(--green-2); letter-spacing: .2px; margin-bottom: 12px; }
+.flow { display: flex; align-items: stretch; gap: 6px; }
+.node { background: var(--lime); border-radius: 14px; padding: 14px 10px; text-align: center; flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; }
+.node b { display: block; font-size: 14px; font-weight: 500; color: var(--olive); }
+.node span { display: block; font-size: 11px; color: var(--olive); opacity: .75; margin-top: 5px; line-height: 1.4; font-weight: 300; }
+.node.dark { background: var(--olive); }
+.node.dark b { color: var(--lime); } .node.dark span { color: #f3f6e8; opacity: 1; }
+.to { color: var(--green-3); font-size: 16px; align-self: center; }
+.legend { font-size: 11px; color: var(--text-2); margin: 10px 0 0; font-weight: 300; }
+.legend i { font-style: normal; display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 12px; }
+.legend i:first-child { margin-left: 0; }

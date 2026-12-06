@@ -1,14 +1,4 @@
-"""신규 광고의 매체별 전환율 예측. 광고 × 매체 칸(cell) 단위로 학습하고 평가한다.
-
-- mean / table: 전체 평균, 광고 형태 × 매체 평균표 (기준선)
-- glm: 광고 속성 + 매체 + 매체 × 광고 형태 로지스틱 회귀
-- glm_nb: glm + 비슷한 광고 보정. 광고명이 비슷한 과거 광고들이 회귀 예측보다 얼마나 잘 됐는지(로짓 잔차)를
-  유사도 가중 평균해 더한다. 같은 상품의 재집행이면 가중치가 크고, 처음 보는 상품이면 작아 회귀 예측에 가깝게 남는다.
-- catboost: 회귀 예측과 비슷한 광고 잔차를 입력으로 함께 쓰는 부스팅 (비교용)
-
-불확실성은 과거 광고의 교차 검증 잔차에서 광고 공통 부분과 매체별 부분으로 나눠 추정한다.
-광고 공통 부분은 모든 매체를 같이 움직이므로 매체 순위에는 영향이 없다.
-"""
+"""신규 광고의 매체별 전환율 예측: 기준선 · 로지스틱 회귀 · 비슷한 광고 보정 · CatBoost 비교와 80% 범위."""
 
 from dataclasses import dataclass, field
 
@@ -25,9 +15,9 @@ CAT = AD_FEATURES + ["mda", "mda_shape"]
 EPS = 0.5
 Z80 = 1.2816
 K_NEIGHBORS = 10
-TAUS = (0.01, 0.02, 0.05)          # 유사도 → 가중치 온도 (과거 광고 교차 검증으로 고른다)
-LAMBDAS = (0.25, 0.5, 1.0, 2.0)    # 이웃이 적을 때 0 쪽으로 당기는 세기
-SUPPORT_SIM = 0.93                 # 이 이상 비슷한 과거 광고가 있으면 "근거 있음"으로 불확실성을 따로 잰다
+TAUS = (0.01, 0.02, 0.05)
+LAMBDAS = (0.25, 0.5, 1.0, 2.0)
+SUPPORT_SIM = 0.93
 METHODS = ["mean", "table", "glm", "glm_nb", "catboost"]
 SIMPLICITY = {m: i for i, m in enumerate(METHODS)}
 
@@ -41,15 +31,12 @@ def emp_logit(turns, clicks):
 
 
 def cells(reports: pd.DataFrame, ads: pd.DataFrame) -> pd.DataFrame:
-    """일별 성과 → 광고 × 매체 합계 + 광고 속성"""
     g = reports.groupby(["ad_id", "mda"], as_index=False)[["clicks", "turns", "adv_cost"]].sum()
     g = g.merge(ads, left_on="ad_id", right_on="key", how="left")
     g["mda_shape"] = g["mda"] + "|" + g["shape"]
     g["cvr"] = g["turns"] / g["clicks"]
     return g
 
-
-# ── 기준선과 회귀 ──
 
 def table_predict(train: pd.DataFrame, target: pd.DataFrame) -> np.ndarray:
     overall = train["turns"].sum() / train["clicks"].sum()
@@ -78,25 +65,22 @@ class GLM:
 
 
 def ad_residuals(df: pd.DataFrame, pred_logit: np.ndarray) -> pd.Series:
-    """광고별 로짓 잔차 (클릭 가중 평균). 광고가 같은 조건 평균보다 얼마나 잘 됐는지."""
     e = (emp_logit(df["turns"], df["clicks"]) - pred_logit) * df["clicks"]
     return e.groupby(df["ad_id"]).sum() / df["clicks"].groupby(df["ad_id"]).sum()
 
 
-# ── 비슷한 광고 ──
-
 @dataclass
 class NeighborPool:
-    ids: np.ndarray                 # 과거 광고 key
-    emb: np.ndarray                 # 정규화된 광고명 임베딩
-    resid: np.ndarray               # 광고별 잔차
+    ids: np.ndarray
+    emb: np.ndarray
+    resid: np.ndarray
     tau: float = 0.02
     lam: float = 0.5
 
     def estimate(self, q_emb: np.ndarray, q_ids: np.ndarray | None = None) -> dict:
         sims = q_emb @ self.emb.T
         if q_ids is not None:
-            sims[q_ids[:, None] == self.ids[None, :]] = -1.0          # 자기 자신 제외
+            sims[q_ids[:, None] == self.ids[None, :]] = -1.0  # 자기 자신 제외
         k = min(K_NEIGHBORS, sims.shape[1])
         top = np.argsort(-sims, axis=1)[:, :k]
         s = np.take_along_axis(sims, top, axis=1)
@@ -105,8 +89,6 @@ class NeighborPool:
         return {"resid": (w * r).sum(1) / (w.sum(1) + self.lam), "wsum": w.sum(1), "max_sim": s[:, 0],
                 "top": top, "sims": s, "weights": w}
 
-
-# ── 평가 지표 ──
 
 def metrics(df: pd.DataFrame, p: np.ndarray) -> dict:
     p = np.clip(p, 1e-4, 1 - 1e-4)
@@ -125,7 +107,7 @@ def metrics(df: pd.DataFrame, p: np.ndarray) -> dict:
 
 @dataclass
 class Uncertainty:
-    sd_shared: dict = field(default_factory=dict)   # {"supported": σ, "unsupported": σ}
+    sd_shared: dict = field(default_factory=dict)
     sd_media: float = 0.3
 
     def total_sd(self, supported: np.ndarray, clicks: np.ndarray | None = None, p: np.ndarray | None = None):
@@ -137,7 +119,6 @@ class Uncertainty:
 
 
 def fit_uncertainty(df: pd.DataFrame, pred_logit: np.ndarray, supported: np.ndarray) -> Uncertainty:
-    """교차 검증 잔차 → 광고 공통 σ(근거 유무별), 매체별 σ. 클릭 수가 적어서 생기는 흔들림은 빼고 추정한다."""
     p = sigmoid(pred_logit)
     e = emp_logit(df["turns"].values, df["clicks"].values) - pred_logit
     vb = 1 / (np.maximum(df["clicks"].values, 1) * p * (1 - p))
@@ -152,7 +133,7 @@ def fit_uncertainty(df: pd.DataFrame, pred_logit: np.ndarray, supported: np.ndar
     for name, flag in (("supported", True), ("unsupported", False)):
         mask = ad_sup == flag
         if mask.sum() < 5:
-            mask = ad_sup == ad_sup                                   # 표본이 적으면 전체로
+            mask = np.ones(len(ad_sup), dtype=bool)
         sd_shared[name] = float(np.sqrt(max(float(np.mean(shared[mask] ** 2) - np.mean(ad_vb[mask])), 0.01)))
     return Uncertainty(sd_shared=sd_shared, sd_media=sd_media)
 
@@ -165,16 +146,13 @@ def coverage(df: pd.DataFrame, pred_logit: np.ndarray, supported: np.ndarray, un
     return float(np.mean((actual >= lo) & (actual <= hi)))
 
 
-# ── 학습 · 평가 전체 ──
-
 @dataclass
 class Predictor:
-    """서비스에 쓰는 학습 결과."""
     method: str
     glm: GLM
     pool: NeighborPool
     unc: Uncertainty
-    cpc: dict                                       # {(shape, mda): 클릭당 비용}, {mda: …} 대체
+    cpc: dict
     cpc_mda: dict
     overall_cvr: float
     catboost: object = None
@@ -212,18 +190,11 @@ def _expand_nb(nb: dict, ad_ids: np.ndarray, uniq: np.ndarray) -> dict:
 
 
 def train_and_evaluate(past: pd.DataFrame, new: pd.DataFrame, emb: dict, log=print, folds: int = 5) -> dict:
-    """past · new: cells() 결과. emb: {광고 key: 정규화된 임베딩}.
-
-    1) 과거 광고만으로 교차 검증해 회귀 예측과 광고 잔차를 만들고, 이웃 가중치 설정(τ, λ)을 고른다.
-    2) 과거 전체로 다시 학습해 신규 광고를 예측하고 방법별로 평가한다.
-    3) 판단 기준대로 서비스 방법을 고르고, 그 방법의 불확실성을 과거 교차 검증 잔차로 추정한다.
-    """
     past = past.reset_index(drop=True)
     new = new.reset_index(drop=True)
     past_ads = np.array(sorted(past["ad_id"].unique()))
     past_emb = np.vstack([emb[a] for a in past_ads])
 
-    # 1) 과거 교차 검증
     oof = np.zeros(len(past))
     for tr, va in GroupKFold(n_splits=folds).split(past, groups=past["ad_id"]):
         oof[va] = GLM().fit(past.iloc[tr]).logit(past.iloc[va])
@@ -241,7 +212,6 @@ def train_and_evaluate(past: pd.DataFrame, new: pd.DataFrame, emb: dict, log=pri
     nb_past = _expand_nb(pool.estimate(past_emb, past_ads), past["ad_id"].values, past_ads)
     log(f"이웃 설정: τ={tau}, λ={lam}")
 
-    # 2) 신규 광고 예측
     glm = GLM().fit(past)
     new_ads = np.array(sorted(new["ad_id"].unique()))
     new_emb = np.vstack([emb[a] for a in new_ads])
@@ -263,12 +233,12 @@ def train_and_evaluate(past: pd.DataFrame, new: pd.DataFrame, emb: dict, log=pri
             if mask.sum():
                 evals.append({"method": method, "subset": name, **metrics(new[mask], p[mask])})
 
-    # 3) 서비스 방법 선택: RMSE가 가장 낮은 방법보다 2% 넘게 나쁘지 않은 것 중 가장 단순한 것
+    # RMSE 최저보다 2% 넘게 나쁘지 않은 것 중 가장 단순한 방법
     rmse_all = {e["method"]: e["rmse"] for e in evals if e["subset"] == "all"}
     best_rmse = min(rmse_all.values())
     chosen = min((m for m, r in rmse_all.items() if r <= best_rmse * 1.02), key=SIMPLICITY.get)
     if chosen in ("mean", "table"):
-        chosen = "glm"                                  # 범위 · 매체 비교에는 회귀가 필요하다 (기록에 남긴다)
+        chosen = "glm"  # 평균 · 평균표는 범위를 못 내므로 회귀로 대신한다
     oof_chosen = {"glm": oof, "glm_nb": oof + nb_past["resid"],
                   "catboost": _oof_catboost(past, oof, nb_past, folds)}[chosen]
     sup_past = nb_past["max_sim"] >= SUPPORT_SIM
