@@ -1,29 +1,46 @@
 """학습 결과 → 분석 문서 (Q&A 근거).
 
-문서 하나가 한 주제(변수 하나의 검정, 군집 하나의 특징, 군집 하나의 모델 성능 …)만 다루게 나눠
+문서 하나가 한 주제(변수 하나의 검정, 방법 비교, 범위 검증, 예산 배분 …)만 다루게 나눠
 검색했을 때 질문과 맞는 문서가 정확히 걸리게 한다. 숫자는 결과에서 그대로 옮긴다.
 """
 
 import pandas as pd
 
-from ads.models import TARGETS
 from ads.pipeline.stats import TestResult
-from ads.recommend import GOAL_LABEL, VAR_LABEL, WEIGHTS
 
+VAR_LABEL = {"industry": "산업군", "os_type": "OS", "start_quarter": "시작 분기", "rejoin_type": "재참여 유형",
+             "limit_type": "한도 유형"}
 METRIC = {"cvr": "CVR(전환율)", "eff": "EFF(1000원당 전환)", "ats": "ATS(목표 달성률)"}
-TIME_KO = {"EARLY MORNING": "새벽", "MORNING": "오전", "AFTERNOON": "오후", "EVENING": "저녁"}
 EFFECT_KO = {"VERY SMALL": "매우 작음", "SMALL": "작음", "MEDIUM": "중간", "LARGE": "큼"}
+METHOD_KO = {"mean": "전체 평균", "table": "광고 형태 × 매체 평균표", "glm": "로지스틱 회귀",
+             "glm_nb": "로지스틱 회귀 + 비슷한 광고 보정", "catboost": "CatBoost"}
+SUBSET_KO = {"all": "신규 광고 전체", "seen": "재집행 광고(과거에 같은 상품이 있었던 광고)",
+             "unseen": "신상품 광고(처음 보는 상품)"}
+POLICY_KO = {"uniform": "균등 배분", "fixed": "예측 상위 3개 고정", "explore": "3일 탐색 후 고정",
+             "thompson": "Thompson sampling"}
 
 
 def doc(doc_id: str, kind: str, title: str, body: str) -> dict:
     return {"doc_id": doc_id, "kind": kind, "title": title, "body": body}
 
 
-def overview(df: pd.DataFrame, n_ads: int) -> dict:
+def overview(df: pd.DataFrame, n_ads: int, s: dict) -> dict:
     return doc("overview", "data", "데이터 개요",
-               f"분석 데이터는 광고 {n_ads:,}건의 매체별 일 성과 {len(df):,}행입니다. 실제 광고 데이터와 같은 구조로 만든 "
-               f"가상 데이터입니다. 성과 지표는 CVR(전환/클릭), EFF(광고비 1000원당 전환 수), ATS(목표 전환 대비 실제 전환)입니다. "
-               f"전체 평균은 CVR {df['cvr'].mean():.3f}, EFF {df['eff'].mean():.2f}, ATS {df['ats'].mean():.3f}입니다.")
+               f"분석 데이터는 광고 {n_ads:,}건의 매체별 일 성과 {len(df):,}행이고, 실제 광고 데이터와 같은 구조로 만든 가상 데이터입니다. "
+               f"성과 지표는 CVR(전환/클릭), EFF(광고비 1000원당 전환 수), ATS(목표 전환 대비 실제 전환)입니다. "
+               f"시작일 순으로 앞 80%인 {s['n_past']:,}건을 과거 광고로 학습에 쓰고, 뒤 20%인 {s['n_new']:,}건을 신규 광고로 평가했습니다. "
+               f"신규 광고 중 {s['n_seen']}건은 과거에 같은 상품을 집행한 적이 있는 재집행 광고이고, {s['n_unseen']}건은 처음 보는 신상품입니다.")
+
+
+def method_doc(s: dict) -> dict:
+    return doc("method", "method", "추천 방식",
+               "추천은 새 광고가 매체 12개에서 각각 전환율이 얼마나 나올지 예측해 순위를 매깁니다. "
+               "먼저 광고 속성(산업군 · OS · 시작 분기 · 시작 시간 · 광고 형태)과 매체, 매체와 광고 형태의 궁합으로 로지스틱 회귀 예측을 냅니다. "
+               "그다음 광고명이 비슷한 과거 광고 10개를 찾아, 그 광고들이 같은 조건의 평균 예측보다 얼마나 잘 됐는지를 유사도로 가중 평균해 더합니다. "
+               "같은 상품을 다시 집행하는 광고라면 과거 성과가 그대로 반영되고, 비슷한 광고가 없으면 회귀 예측에 가깝게 남습니다. "
+               f"예측에는 80% 범위를 함께 보여 줍니다. 범위는 과거 광고 교차 검증 오차로 정했고, 광고 공통 오차(표준편차 "
+               f"근거 있음 {s['sd_shared']['supported']:.2f}, 근거 없음 {s['sd_shared']['unsupported']:.2f})와 매체별 오차({s['sd_media']:.2f}, 로짓 척도)로 나눴습니다. "
+               "예산 비중은 각 매체가 최선일 확률로 나눈 첫날 배분안이고, 집행하면서 성과가 들어오면 매일 다시 나누는 것을 전제로 합니다.")
 
 
 def test_docs(results: list[TestResult], kept: list[str]) -> list[dict]:
@@ -33,69 +50,50 @@ def test_docs(results: list[TestResult], kept: list[str]) -> list[dict]:
         lines = [f"{METRIC[r.dv]}: {r.method}, p={r.p_value:.2g}, {r.effect_size_type}={r.effect_size:.3f}"
                  f"(효과 {EFFECT_KO[r.effect_label]})" for r in rs]
         if iv in kept:
-            verdict = "세 지표 모두에서 의미 있는 차이가 있어 조합 라벨과 군집을 만드는 데 사용했습니다."
+            verdict = "세 지표 모두에서 의미 있는 차이가 있었습니다."
         else:
             weak = [METRIC[r.dv] for r in rs if not r.meaningful]
-            verdict = (f"{', '.join(weak)}에서는 차이가 없거나 효과가 매우 작아, 조합 라벨에서 제외했습니다. "
-                       f"그래서 추천에서 군집을 고를 때 {VAR_LABEL[iv]}은(는) 쓰지 않습니다.")
+            verdict = f"{', '.join(weak)}에서는 차이가 없거나 효과가 매우 작았습니다."
+        verdict += " 추천 모델에는 광고 속성을 모두 넣고, 효과가 작은 변수는 모델이 작게 반영합니다."
         docs.append(doc(f"test-{iv}", "test", f"{VAR_LABEL[iv]} 가설 검정 결과",
                         f"{VAR_LABEL[iv]}에 따라 성과가 달라지는지 검정했습니다. " + "; ".join(lines) + ". " + verdict))
     return docs
 
 
-def labeling_doc(kept: list[str], info: dict) -> dict:
-    names = ", ".join(VAR_LABEL[v] for v in kept)
-    return doc("labeling", "cluster", "조합 라벨과 군집 수",
-               f"검정을 통과한 변수({names})의 값 조합마다 라벨을 붙여 {info['n_labels']}개 라벨을 만들었습니다. "
-               f"이 중 데이터가 {info['min_rows']}행 이상인 {info['n_reliable_labels']}개 라벨의 평균 성과로 GMM 군집을 만들었고, "
-               f"BIC가 가장 작은 {info['n_clusters']}개 군집을 골랐습니다. 군집 번호는 평균 CVR이 낮은 순서입니다. "
-               f"데이터가 부족한 조합은 효과가 작은 변수부터 빼서 가장 가까운 조합의 군집으로 추천합니다.")
-
-
-def cluster_docs(profiles: list[dict]) -> list[dict]:
+def eval_docs(evals: list[dict], chosen: str, s: dict) -> list[dict]:
     docs = []
-    for p in profiles:
-        tops = "; ".join(f"{VAR_LABEL[k]}은(는) {', '.join(v)}" for k, v in p["top_values"].items())
-        docs.append(doc(f"cluster-{p['cluster']}", "cluster", f"군집 {p['cluster']} 특징",
-                        f"군집 {p['cluster']}은(는) {p['summary']}인 그룹입니다. 라벨 {p['n_labels']}개, {p['n_rows']:,}행이며 "
-                        f"평균 CVR {p['avg_cvr']:.3f}, EFF {p['avg_eff']:.2f}, ATS {p['avg_ats']:.3f}입니다. "
-                        f"많이 속한 조건은 {tops}입니다."))
+    for subset in ("all", "seen", "unseen"):
+        es = [e for e in evals if e["subset"] == subset]
+        if not es:
+            continue
+        lines = "; ".join(f"{METHOD_KO[e['method']]} RMSE {e['rmse']:.4f}, 로그 손실 {e['logloss']:.4f}"
+                          + (f", 매체 1순위 적중률 {e['top1'] * 100:.0f}%" if e["top1"] is not None else "") for e in es)
+        best = min(es, key=lambda e: e["rmse"])
+        docs.append(doc(f"eval-{subset}", "eval", f"{SUBSET_KO[subset]} 예측 성능",
+                        f"{SUBSET_KO[subset]} {es[0]['n_ads']}건, 광고 × 매체 {es[0]['n_cells']}칸의 전환율을 예측했습니다. "
+                        f"{lines}. 이 묶음에서 RMSE가 가장 낮은 방법은 {METHOD_KO[best['method']]}입니다."))
+    chosen_all = next(e for e in evals if e["method"] == chosen and e["subset"] == "all")
+    cov = {e["subset"]: e.get("coverage") for e in evals if e["method"] == chosen}
+    docs.append(doc("choice", "eval", "서비스에 쓰는 예측 방법과 범위 검증",
+                    f"신규 광고 전체에서 RMSE가 가장 낮은 방법보다 2% 넘게 나쁘지 않은 방법 중 가장 단순한 {METHOD_KO[chosen]}을(를) 서비스에 씁니다. "
+                    f"이 방법의 신규 광고 RMSE는 {chosen_all['rmse']:.4f}입니다. 80% 범위에 실제 전환율이 들어간 비율은 "
+                    + ", ".join(f"{SUBSET_KO[k].split('(')[0]} {v * 100:.0f}%" for k, v in cov.items() if v is not None)
+                    + "입니다."))
     return docs
 
 
-def model_docs(models: list[dict], preds: pd.DataFrame) -> list[dict]:
-    docs = []
-    for cluster in sorted({m["cluster"] for m in models}):
-        ms = [m for m in models if m["cluster"] == cluster]
-        perf = "; ".join(
-            f"{METRIC[m['target']]} 검증 RMSE {m['rmse_val']:.4f}(평균값 예측 {m['rmse_baseline']:.4f}, "
-            f"{(1 - m['rmse_val'] / m['rmse_baseline']) * 100:.0f}% 개선)" if m["rmse_baseline"] else
-            f"{METRIC[m['target']]} 값이 하나뿐이라 상수로 대체" for m in ms)
-        p = preds[preds["cluster"] == cluster]
-        best = []
-        for t in TARGETS:
-            by_shape = p.groupby("shape")[f"pred_{t}"].mean().sort_values(ascending=False)
-            by_time = p.groupby("start_time")[f"pred_{t}"].mean().sort_values(ascending=False)
-            best.append(f"{METRIC[t]} 예측이 가장 높은 광고 형태는 {by_shape.index[0]}, 시작 시간은 {TIME_KO[by_time.index[0]]}")
-        docs.append(doc(f"model-{cluster}", "model", f"군집 {cluster} 예측 모델과 조건별 영향",
-                        f"군집 {cluster}에서 광고 형태 · 매체 · 시작 시간으로 성과를 예측하는 CatBoost 모델 성능: {perf}. "
-                        + "; ".join(best) + "."))
-    return docs
-
-
-def scoring_doc() -> dict:
-    w = "; ".join(f"{GOAL_LABEL[g]} 목표이면 " + ", ".join(f"{METRIC[t]} {v}" for t, v in ws.items())
-                  for g, ws in WEIGHTS.items())
-    return doc("scoring", "scoring", "추천 점수 계산 방식",
-               "추천은 고른 광고 조건의 군집에서, 그 군집에 실제로 있었던 광고 형태 · 매체 · 시작 시간 조합의 예측값으로 점수를 매깁니다. "
-               "세 지표의 예측값을 군집 안에서 0~100으로 맞춘 뒤 가중합합니다. 가중치는 " + w + "입니다. "
-               "상위 3개 조합은 점수 비율대로 예산을 나눕니다. 순위가 높다는 것은 같은 군집 안의 다른 조합보다 "
-               "목표 지표의 예측값이 상대적으로 높다는 뜻입니다.")
+def policy_doc(policies: list[dict], s: dict) -> dict:
+    lines = "; ".join(f"{POLICY_KO[p['policy']]} {p['ratio'] * 100:.1f}%" for p in sorted(policies, key=lambda p: -p["ratio"]))
+    return doc("policy", "policy", "예산 배분 시뮬레이션 결과",
+               f"신규 광고 {s['n_new']}건마다 하루 {s['budget']['daily']:,}원씩 {s['budget']['days']}일 집행을 시뮬레이션하고, "
+               f"정답 전환율을 아는 최적 배분이 얻는 전환 수 대비 몇 %를 얻는지 비교했습니다(시드 5개 평균). {lines}. "
+               f"가장 좋은 정책은 {POLICY_KO[s['best_policy']]}입니다. 정답 전환율은 가상 데이터라서 알 수 있고, 실제 서비스에서는 이런 비교를 할 수 없습니다.")
 
 
 def classifier_doc(evals: list[dict]) -> dict:
     name = {"knn": "검색 투표", "llm_rag": "검색 + LLM", "llm_zero": "LLM 단독"}
-    parts = "; ".join(f"{name[e['method']]} 정확도 {e['accuracy'] * 100:.1f}%, macro F1 {e['macro_f1']:.3f}" for e in evals)
+    parts = "; ".join(f"{name[e['method']]} 정확도 {e['accuracy'] * 100:.1f}%, macro F1 {e['macro_f1']:.3f} ({e['n']}건)"
+                      for e in evals)
     return doc("classifier", "classifier", "산업군 분류 정확도",
-               f"광고명으로 산업군 9종을 분류합니다. 정답이 있는 평가용 광고 {evals[0]['n']}건으로 측정한 결과: {parts}. "
+               f"광고명으로 산업군 9종을 분류합니다. 학습에 없던 상품 이름의 광고로 측정한 결과: {parts}. "
                "검색 투표는 이미 분류된 비슷한 광고명 8개의 유사도 가중 투표이고, 득표율이 낮을 때만 LLM이 비슷한 사례를 근거로 다시 판단합니다.")

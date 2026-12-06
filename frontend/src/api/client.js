@@ -32,6 +32,7 @@ export const api = {
   meta: () => request('/meta'),
   insights: () => request('/insights'),
   recommend: (data) => post('/recommend', data),
+  plan: (message) => post('/plan', { message }),
   classify: (name, useLlm = true) => post('/classify', { name, use_llm: useLlm }),
   ask: (question, context = '') => post('/ask', { question, context }),
 }

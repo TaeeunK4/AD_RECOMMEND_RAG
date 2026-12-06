@@ -26,14 +26,21 @@ def test_evaluation_recorded_without_llm():
 
 def test_meta_and_recommend_api(api):
     meta = api.get("/api/meta").json()
-    assert meta["ready"] and meta["llm_enabled"] is False
-    res = api.post("/api/recommend", {"industry": "게임", "os_type": "IOS", "start_quarter": "1Q", "goal": "eff"},
-                   format="json")
-    assert res.status_code == 200 and res.json()["goal"] == "eff"
+    assert meta["ready"] and meta["llm_enabled"] is False and meta["method"]
+    res = api.post("/api/recommend", {"name": "블록 퍼즐 게임 신작", "shape": "퀴즈형", "os_type": "IOS",
+                                      "start_quarter": "1Q", "goal": "eff"}, format="json")
+    body = res.json()
+    assert res.status_code == 200 and body["goal"] == "eff" and len(body["media"]) == 12
+    assert body["ad"]["industry"] and body["assumptions"]               # 산업군을 비우면 광고명으로 분류
+
+
+def test_plan_without_llm_is_unavailable(api):
+    res = api.post("/api/plan", {"message": "퍼즐 게임 광고 추천해 줘"}, format="json")
+    assert res.status_code == 503 and res.json()["error"]["code"] == "LLM_UNAVAILABLE"
 
 
 def test_invalid_input_has_common_error_shape(api):
-    res = api.post("/api/recommend", {"industry": "우주"}, format="json")
+    res = api.post("/api/recommend", {"name": "x", "industry": "우주", "shape": "퀴즈형"}, format="json")
     assert res.status_code == 400 and "error" in res.json()
 
 
@@ -45,7 +52,7 @@ def test_ask_without_llm_returns_documents_or_says_not_found(api):
 
 def test_insights_api(api):
     body = api.get("/api/insights").json()
-    assert body["tests"] and body["clusters"] and body["classifier"]
+    assert body["tests"] and body["evals"] and body["policies"] and body["classifier"]
 
 
 def test_name_index_has_unique_names_and_guide_entries():

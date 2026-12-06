@@ -1,6 +1,6 @@
 """분석 결과 Q&A.
 
-학습 결과로 만든 분석 문서(검정 · 군집 · 모델 성능 · 점수 방식 · 분류 평가)에서 질문과 가까운 문서를 찾아 답한다.
+학습 결과로 만든 분석 문서(예측 방법 비교 · 범위 검증 · 예산 배분 · 검정 · 분류 평가)에서 질문과 가까운 문서를 찾아 답한다.
 - LLM이 있으면 찾은 문서만 근거로 답하게 한다. 모델이 문장 끝에 단 문서 번호로 실제 쓴 근거만 출처로 고르고,
   답에서는 번호를 지워 자연스러운 문장만 남긴다.
 - LLM이 없거나 실패하면 찾은 문서를 그대로 보여 준다.
@@ -42,7 +42,7 @@ def ask(question: str, context: str = "") -> dict:
     sources = [{"doc_id": h["id"], "title": h["metadata"]["title"], "similarity": h["similarity"],
                 "excerpt": h["document"]} for h in hits]
     if not hits:
-        return {"answer": "관련된 분석 문서를 못 찾았어요. 군집 · 검정 · 모델 · 추천 점수에 대해 물어봐 주세요.",
+        return {"answer": "관련된 분석 문서를 못 찾았어요. 예측 방법 · 80% 범위 · 예산 배분 · 검정 · 분류에 대해 물어봐 주세요.",
                 "sources": [], "method": "none"}
 
     docs = "\n\n".join(f"[{h['id']}] {h['metadata']['title']}\n{h['document']}" for h in hits)

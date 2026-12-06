@@ -1,12 +1,17 @@
-"""API: 메타 정보, 추천, 산업군 분류, 분석 Q&A, 분석 결과."""
+"""API: 메타 정보, 추천, 자연어 추천, 산업군 분류, 분석 Q&A, 검증 결과."""
 
+from pathlib import Path
+
+from django.conf import settings
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from ads import agent
 from ads import recommend as rec
-from ads.models import (FEATURES, INDUSTRIES, LIMIT_TYPES, OS_TYPES, QUARTERS, REJOIN_TYPES, ClassifierEval,
-                        ClusterModel, ClusterProfile, HypothesisTest, MasterLabel, PipelineRun, ReportDoc)
-from api.serializers import AskIn, ClassifyIn, RecommendIn
+from ads.models import (GOALS, INDUSTRIES, OS_TYPES, QUARTERS, REJOIN_TYPES, SHAPES, START_TIMES, ClassifierEval,
+                        HypothesisTest, MethodEval, PipelineRun, PolicyEval, ReportDoc)
+from ads.pipeline.run import predictor_path
+from api.serializers import AskIn, ClassifyIn, PlanIn, RecommendIn
 from rag import classifier, llm, qa, store
 
 
@@ -19,22 +24,33 @@ def _valid(serializer_cls, data) -> dict:
 @api_view(["GET"])
 def meta(request):
     run = PipelineRun.objects.order_by("-id").first()
+    ready = run is not None and predictor_path(Path(settings.MODEL_DIR)).exists() and store.count(store.AD_NAMES) > 0
     return Response({
-        "ready": run is not None and store.count(store.AD_NAMES) > 0,
+        "ready": ready,
         "llm_enabled": llm.enabled(),
-        "options": {"industry": INDUSTRIES, "os_type": OS_TYPES, "start_quarter": QUARTERS,
-                    "rejoin_type": REJOIN_TYPES, "limit_type": LIMIT_TYPES,
-                    "goal": [{"value": k, "label": v} for k, v in rec.GOAL_LABEL.items()]},
-        "kept_variables": run.kept_variables if run else [],
+        "options": {"industry": INDUSTRIES, "shape": SHAPES, "os_type": OS_TYPES, "start_quarter": QUARTERS,
+                    "rejoin_type": REJOIN_TYPES, "start_time": START_TIMES,
+                    "goal": [{"value": k, "label": v} for k, v in GOALS.items()]},
+        "method": run.chosen_method if run else None,
         "trained_at": run.created_at if run else None,
     })
 
 
 @api_view(["POST"])
 def recommend(request):
-    data = _valid(RecommendIn, request.data)
+    data = dict(_valid(RecommendIn, request.data))
     goal, budget = data.pop("goal"), data.pop("budget", None)
-    return Response(rec.recommend(data, goal=goal, budget=budget))
+    notes = []
+    if not data.get("industry"):
+        c = classifier.classify(data["name"])
+        data["industry"] = c["industry"] if c["industry"] in INDUSTRIES else "커머스/유통"
+        notes.append(f"산업군은 광고명을 보고 {agent.with_ro(data['industry'])} 분류했어요.")
+    return Response({**rec.recommend(data, goal=goal, budget=budget), "assumptions": notes})
+
+
+@api_view(["POST"])
+def plan(request):
+    return Response(agent.plan(_valid(PlanIn, request.data)["message"]))
 
 
 @api_view(["POST"])
@@ -55,14 +71,11 @@ def insights(request):
     if run is None:
         raise rec.NotReady()
     return Response({
-        "run": {"kept_variables": run.kept_variables, "n_clusters": run.n_clusters, "n_rows": run.n_rows,
+        "run": {"kept_variables": run.kept_variables, "method": run.chosen_method, "n_rows": run.n_rows,
                 "summary": run.summary, "trained_at": run.created_at},
-        "features": FEATURES,
         "tests": list(HypothesisTest.objects.values()),
-        "clusters": list(ClusterProfile.objects.order_by("cluster").values()),
-        "models": list(ClusterModel.objects.order_by("cluster", "target").values()),
-        "labels": {"total": MasterLabel.objects.count(),
-                   "with_cluster": MasterLabel.objects.exclude(cluster=None).count()},
+        "evals": list(MethodEval.objects.values()),
+        "policies": list(PolicyEval.objects.values()),
         "classifier": list(ClassifierEval.objects.values("method", "n", "accuracy", "macro_f1", "per_class",
                                                          "mistakes")),
         "docs": list(ReportDoc.objects.order_by("kind", "doc_id").values("doc_id", "kind", "title")),

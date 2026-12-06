@@ -2,13 +2,13 @@
 /** 왼쪽 올리브 사이드바(소개 · 메뉴 · 상태) + 오른쪽 본문. */
 import { onMounted } from 'vue'
 import { loadMeta, meta, metaError } from './api/meta.js'
-import { LABEL } from './format.js'
+import { PRED_KO } from './format.js'
 
 const MENUS = [
-  { to: '/', label: '집행 추천', desc: '형태 · 매체 · 시간', icon: 'target' },
+  { to: '/', label: '집행 추천', desc: '매체 · 예산', icon: 'target' },
   { to: '/classify', label: '산업군 분류', desc: '광고명으로', icon: 'tag' },
   { to: '/ask', label: '분석 Q&A', desc: '근거 문서로 답변', icon: 'chat' },
-  { to: '/insights', label: '분석 결과', desc: '검정 · 군집 · 모델', icon: 'chart' },
+  { to: '/insights', label: '검증 결과', desc: '예측 · 범위 · 배분', icon: 'chart' },
 ]
 onMounted(loadMeta)
 </script>
@@ -25,7 +25,7 @@ onMounted(loadMeta)
 
       <header class="intro">
         <h1>광고 집행, <em>데이터로</em> 고르기</h1>
-        <p>광고 조건을 고르면 성과가 비슷한 광고 군집에서 가장 잘 될 광고 형태 · 매체 · 시작 시간을 골라 드려요.</p>
+        <p>새 광고가 매체마다 얼마나 전환될지 예측하고, 비슷한 과거 광고를 근거로 첫날 예산을 나눠 드려요.</p>
       </header>
 
       <nav aria-label="메뉴">
@@ -52,7 +52,7 @@ onMounted(loadMeta)
             <span class="dot" :class="{ 'dot--on': meta.ready }" />
             {{ meta.ready ? '학습 결과 준비됨' : '학습 결과 없음' }}
           </p>
-          <p v-if="meta.kept_variables.length">군집에 쓴 조건: {{ meta.kept_variables.map((v) => LABEL[v]).join(' · ') }}</p>
+          <p v-if="meta.method">예측 방법: {{ PRED_KO[meta.method] }}</p>
           <p class="status__main">
             <span class="dot" :class="{ 'dot--on': meta.llm_enabled }" />
             {{ meta.llm_enabled ? 'LLM 연결됨' : 'LLM 없이 동작 중' }}

@@ -6,7 +6,7 @@ import { api } from '../api/client.js'
 import { METHOD_KO } from '../format.js'
 
 const route = useRoute()
-const suggestions = ['재참여 유형은 왜 추천에 안 써요?', '군집 1은 어떤 특징이 있어요?', '추천 점수는 어떻게 계산해요?', '산업군 분류 정확도는 얼마예요?']
+const suggestions = ['비슷한 광고 보정은 신상품에도 도움이 돼요?', '예산은 어떻게 나누는 게 제일 좋아요?', '80% 범위는 믿을 만해요?', '산업군 분류 정확도는 얼마예요?']
 const question = ref('')
 const history = ref([])
 const loading = ref(false)
@@ -38,7 +38,7 @@ onMounted(() => {
     <header class="page-head">
       <p class="eyebrow">분석 Q&amp;A</p>
       <h1>분석 결과, 물어보세요</h1>
-      <p>검정 · 군집 · 모델 성능 · 점수 방식 · 분류 평가 문서에서 질문과 가까운 문서를 찾아, 그 문서만 보고 답해요. 근거가 없으면 지어내지 않아요.</p>
+      <p>예측 방법 비교 · 범위 검증 · 예산 배분 · 가설 검정 · 분류 평가 문서에서 질문과 가까운 문서를 찾아, 그 문서만 보고 답해요. 근거가 없으면 지어내지 않아요.</p>
     </header>
 
     <form class="card" @submit.prevent="send()">

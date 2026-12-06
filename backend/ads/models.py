@@ -1,8 +1,8 @@
 """광고 데이터와 분석 결과 모델.
 
-- Ad: 광고 1건. 산업군 정답이 있어 분류 정확도를 잴 수 있다.
-- Report: 광고 × 매체 × 날짜 성과. CVR = 전환/클릭, EFF = 1000원당 전환, ATS = 목표 대비 달성률
-- 나머지는 학습 명령이 만드는 분석 결과와 RAG 문서.
+- Ad: 광고 1건. 산업군 · 상품 정답이 있어 분류와 예측을 평가할 수 있다.
+- Report: 광고 × 매체 × 날짜 성과. CVR = 전환/클릭, EFF = 광고비 1000원당 전환, ATS = 목표 대비 달성률
+- 나머지는 학습 명령이 만드는 평가 결과와 RAG 문서.
 """
 
 from django.db import models
@@ -25,13 +25,15 @@ LABEL_VARIABLES = {
     "rejoin_type": REJOIN_TYPES,
     "limit_type": LIMIT_TYPES,
 }
-TARGETS = ["cvr", "eff", "ats"]                          # 종속 변수 · 예측 대상
-FEATURES = ["shape", "mda", "start_time"]                # 군집 안에서 추천할 집행 조건
+TARGETS = ["cvr", "eff", "ats"]                          # 가설 검정의 종속 변수
+AD_FEATURES = ["industry", "os_type", "start_quarter", "rejoin_type", "start_time", "shape"]
+GOALS = {"cvr": "전환율(CVR)", "eff": "비용 효율(1000원당 전환)"}
 
 
 class Ad(models.Model):
     key = models.IntegerField(primary_key=True)
     name = models.CharField(max_length=200)
+    item = models.CharField(max_length=100)               # 상품 (가상 데이터 정답)
     industry = models.CharField(max_length=20)            # 정답 (가상 데이터)
     shape = models.CharField(max_length=20)
     os_type = models.CharField(max_length=10)
@@ -39,8 +41,11 @@ class Ad(models.Model):
     limit_type = models.CharField(max_length=10)
     start_quarter = models.CharField(max_length=2)
     start_time = models.CharField(max_length=20)
-    contract_price = models.IntegerField()
-    split = models.CharField(max_length=5)                # train / test (분류 색인 · 평가용)
+    start_date = models.DateField()
+    split = models.CharField(max_length=5)                # train / test (산업군 분류 색인 · 평가)
+    period = models.CharField(max_length=5, default="")   # past / new (성과 예측 학습 · 평가)
+    item_seen = models.BooleanField(default=False)        # 신규 광고의 상품이 과거에 있었나
+    truth = models.JSONField(default=dict)                # 매체별 정답 로짓 · 클릭당 비용 (시뮬레이션 전용)
 
 
 class Report(models.Model):
@@ -57,10 +62,10 @@ class Report(models.Model):
 
 class PipelineRun(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
-    kept_variables = models.JSONField(default=list)       # 검정을 통과해 라벨에 쓴 변수
-    n_clusters = models.IntegerField(default=0)
+    kept_variables = models.JSONField(default=list)       # 가설 검정에서 의미 있게 나온 변수
+    chosen_method = models.CharField(max_length=20, default="")
     n_rows = models.IntegerField(default=0)
-    summary = models.JSONField(default=dict)
+    summary = models.JSONField(default=dict)              # 분할 크기, 불확실성 값, 정책 등
 
 
 class HypothesisTest(models.Model):
@@ -74,44 +79,24 @@ class HypothesisTest(models.Model):
     effect_label = models.CharField(max_length=12)        # VERY SMALL / SMALL / MEDIUM / LARGE
 
 
-class MasterLabel(models.Model):
-    label = models.IntegerField(primary_key=True)
-    combo = models.JSONField()                            # {변수: 값} (검정을 통과한 변수만)
-    cluster = models.IntegerField(null=True)              # 데이터가 없는 조합은 None
-    n_rows = models.IntegerField(default=0)
-    avg_cvr = models.FloatField(null=True)
-    avg_eff = models.FloatField(null=True)
-    avg_ats = models.FloatField(null=True)
+class MethodEval(models.Model):
+    """신규 광고 성과 예측 평가. subset: all / seen(재집행) / unseen(신상품)"""
+    method = models.CharField(max_length=20)
+    subset = models.CharField(max_length=10)
+    n_ads = models.IntegerField()
+    n_cells = models.IntegerField()
+    rmse = models.FloatField()
+    logloss = models.FloatField()
+    top1 = models.FloatField(null=True)                   # 매체 1순위 적중률
+    coverage = models.FloatField(null=True)               # 80% 범위 포함률 (서비스 방법만)
 
 
-class ClusterProfile(models.Model):
-    cluster = models.IntegerField(primary_key=True)
-    n_labels = models.IntegerField()
-    n_rows = models.IntegerField()
-    avg_cvr = models.FloatField()
-    avg_eff = models.FloatField()
-    avg_ats = models.FloatField()
-    summary = models.CharField(max_length=200)            # "CVR 높음 · 효율 낮음" 같은 한 줄 설명
-    top_values = models.JSONField(default=dict)           # 변수별 많이 나온 값
-
-
-class ClusterModel(models.Model):
-    cluster = models.IntegerField()
-    target = models.CharField(max_length=10)
-    n_train = models.IntegerField()
-    rmse_val = models.FloatField()
-    rmse_baseline = models.FloatField()                   # 평균값으로만 예측했을 때
-    constant = models.BooleanField(default=False)         # 값이 하나뿐이라 상수로 대체
-
-
-class Prediction(models.Model):
-    cluster = models.IntegerField(db_index=True)
-    shape = models.CharField(max_length=20)
-    mda = models.CharField(max_length=5)
-    start_time = models.CharField(max_length=20)
-    pred_cvr = models.FloatField()
-    pred_eff = models.FloatField()
-    pred_ats = models.FloatField()
+class PolicyEval(models.Model):
+    """예산 배분 시뮬레이션. 최적 배분 대비 전환 비율과 일차별 누적 곡선."""
+    policy = models.CharField(max_length=20)
+    ratio = models.FloatField()
+    conversions = models.FloatField()
+    curve = models.JSONField(default=list)
 
 
 class ReportDoc(models.Model):

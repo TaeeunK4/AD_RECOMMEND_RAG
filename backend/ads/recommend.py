@@ -1,94 +1,98 @@
-"""집행 조건 추천.
+"""새 광고 → 매체 12개 전환율 예측과 80% 범위, 각 매체가 최선일 확률, 첫날 예산 배분, 근거가 된 비슷한 과거 광고."""
 
-광고 조건으로 군집을 고르고, 군집의 조건별 예측을 0~100으로 맞춘 뒤 목표 지표에 0.5, 나머지에 0.25씩 가중합한다.
-데이터가 부족한 조합은 효과가 작은 변수부터 빼서 가장 가까운 군집을 쓰고 그 사실을 알린다.
-"""
+from pathlib import Path
 
-from collections import Counter
-
+import joblib
+import numpy as np
 import pandas as pd
-from django.db.models import Avg
+from django.conf import settings
+from django.db.models import Sum
 
-from ads.models import ClusterProfile, HypothesisTest, MasterLabel, PipelineRun, Prediction
+from ads.models import GOALS, Ad, Report
+from ads.pipeline.predictor import SUPPORT_SIM, Z80, sigmoid
+from ads.pipeline.run import predictor_path
+from ads.synth import MEDIA
+from rag.embedder import get_embedder
+from rag.text import clean_name
 
-WEIGHTS = {"cvr": {"cvr": 0.5, "eff": 0.25, "ats": 0.25},
-           "eff": {"cvr": 0.25, "eff": 0.5, "ats": 0.25},
-           "ats": {"cvr": 0.25, "eff": 0.25, "ats": 0.5}}
-GOAL_LABEL = {"cvr": "전환율(CVR)", "eff": "비용 효율(1000원당 전환)", "ats": "목표 달성률(ATS)"}
-VAR_LABEL = {"industry": "산업군", "os_type": "OS", "start_quarter": "시작 분기",
-             "rejoin_type": "재참여 유형", "limit_type": "한도 유형"}
+SAMPLES = 4000
+MIN_SHARE = 0.05          # 최선일 확률이 이보다 낮은 매체는 첫날 예산에서 뺀다
+N_EVIDENCE = 5
+_cache: dict = {}
 
 
 class NotReady(Exception):
-    """학습 결과가 없음 (python manage.py bootstrap 필요)."""
+    pass
 
 
-def _effect_order(kept: list[str]) -> list[str]:
-    """효과 크기 평균이 작은 변수부터 (조합을 넓힐 때 먼저 뺀다)."""
-    eff = dict(HypothesisTest.objects.filter(iv__in=kept).values_list("iv").annotate(Avg("effect_size")))
-    return sorted(kept, key=lambda v: eff.get(v, 0))
-
-
-def find_cluster(conditions: dict, kept: list[str]) -> tuple[int, dict, list[str]]:
-    """(군집, 실제로 쓴 조합, 안내 문장)"""
-    target = {v: conditions[v] for v in kept}
-    labels = list(MasterLabel.objects.exclude(cluster=None).values("combo", "cluster", "n_rows"))
-    exact = [l for l in labels if l["combo"] == target]
-    if exact:
-        return exact[0]["cluster"], target, []
-
-    notes, used = [], dict(target)
-    for var in _effect_order(kept):
-        used.pop(var)
-        dropped = [VAR_LABEL[v] for v in target if v not in used]
-        matches = [l for l in labels if all(l["combo"][k] == val for k, val in used.items())]
-        if matches:
-            votes = Counter()
-            for l in matches:
-                votes[l["cluster"]] += l["n_rows"]
-            notes.append(f"이 조건 조합은 데이터가 부족해, 영향이 작은 {', '.join(dropped)} 조건을 빼고 "
-                         f"가장 가까운 조합 {len(matches)}개의 군집으로 추천했어요.")
-            return votes.most_common(1)[0][0], used, notes
-    raise NotReady("군집이 없습니다")
-
-
-def _scaled(col: pd.Series) -> pd.Series:
-    lo, hi = col.min(), col.max()
-    return pd.Series(50.0, index=col.index) if hi == lo else (col - lo) / (hi - lo) * 100
-
-
-def score(preds: pd.DataFrame, goal: str) -> pd.DataFrame:
-    out = preds.copy()
-    for t in ("cvr", "eff", "ats"):
-        out[f"{t}_scaled"] = _scaled(out[f"pred_{t}"])
-    out["score"] = sum(out[f"{t}_scaled"] * w for t, w in WEIGHTS[goal].items())
-    return out.sort_values("score", ascending=False).reset_index(drop=True)
-
-
-def recommend(conditions: dict, goal: str = "cvr", budget: int | None = None, top_n: int = 10) -> dict:
-    run = PipelineRun.objects.order_by("-id").first()
-    if run is None:
+def load_predictor():
+    path = predictor_path(Path(settings.MODEL_DIR))
+    if not path.exists():
         raise NotReady("학습 결과가 없습니다")
-    cluster, used, notes = find_cluster(conditions, run.kept_variables)
-    ignored = [VAR_LABEL[v] for v in conditions if v in VAR_LABEL and v not in run.kept_variables]
-    if ignored:
-        notes.append(f"{', '.join(ignored)}은(는) 가설 검정에서 성과 차이가 거의 없어서 군집을 고를 때 쓰지 않았어요.")
+    mtime = path.stat().st_mtime
+    if _cache.get("mtime") != mtime:
+        _cache.update(mtime=mtime, predictor=joblib.load(path))
+    return _cache["predictor"]
 
-    preds = pd.DataFrame(Prediction.objects.filter(cluster=cluster).values(
-        "shape", "mda", "start_time", "pred_cvr", "pred_eff", "pred_ats"))
-    ranked = score(preds, goal).head(top_n)
-    ranked.insert(0, "rank", range(1, len(ranked) + 1))
-    top3 = ranked.head(3).copy()
-    top3["share"] = top3["score"] / top3["score"].sum() * 100
-    if budget:
-        top3["budget"] = (top3["share"] / 100 * budget).round(-3).astype(int)
 
-    profile = ClusterProfile.objects.get(cluster=cluster)
+def _evidence(pred, nb: dict, base_top: float) -> list[dict]:
+    keys = [int(pred.pool.ids[i]) for i in nb["top"][0][:N_EVIDENCE]]
+    names = dict(Ad.objects.filter(key__in=keys).values_list("key", "name"))
+    stats = {r["ad_id"]: r for r in Report.objects.filter(ad_id__in=keys).values("ad_id")
+             .annotate(c=Sum("clicks"), t=Sum("turns"))}
+    w = nb["weights"][0][:N_EVIDENCE]
+    out = []
+    for i, key in enumerate(keys):
+        r = float(pred.pool.resid[nb["top"][0][i]])
+        st = stats.get(key, {"c": 0, "t": 0})
+        out.append({"name": names.get(key, ""), "similarity": round(float(nb["sims"][0][i]), 3),
+                    "weight": round(float(w[i] / (nb["wsum"][0] + pred.pool.lam)), 3),
+                    "cvr": round(st["t"] / st["c"], 4) if st["c"] else None,
+                    "lift_pp": round(float(sigmoid(base_top + r) - sigmoid(base_top)) * 100, 1) + 0.0})
+    return out
+
+
+def recommend(ad: dict, goal: str = "cvr", budget: int | None = None, seed: int = 0) -> dict:
+    """ad: name, industry, shape, os_type, start_quarter, rejoin_type, start_time"""
+    pred = load_predictor()
+    q = np.asarray(get_embedder().queries([clean_name(ad["name"])]), dtype=float)
+    q /= np.linalg.norm(q, axis=1, keepdims=True)
+    nb = pred.pool.estimate(q)
+    rows = pd.DataFrame([{**ad, "mda": m, "mda_shape": f"{m}|{ad['shape']}"} for m in MEDIA])
+    nb_rows = {k: np.repeat(nb[k], len(MEDIA)) for k in ("resid", "wsum", "max_sim")}
+    logit = pred.predict_logit(rows, nb_rows)
+    base = pred.glm.logit(rows)
+    supported = bool(nb["max_sim"][0] >= SUPPORT_SIM)
+    sd_shared = pred.unc.sd_shared["supported" if supported else "unsupported"]
+    sd = float(np.sqrt(sd_shared ** 2 + pred.unc.sd_media ** 2))
+    cpc = np.array([pred.cpc_for(ad["shape"], m) for m in MEDIA])
+    scale = 1000 / cpc if goal == "eff" else np.ones(len(MEDIA))
+
+    rng = np.random.default_rng(seed)
+    draws = sigmoid(logit[None, :] + rng.normal(0, sd_shared, (SAMPLES, 1))
+                    + rng.normal(0, pred.unc.sd_media, (SAMPLES, len(MEDIA)))) * scale
+    p_best = np.bincount(draws.argmax(1), minlength=len(MEDIA)) / SAMPLES
+    share = np.where(p_best >= MIN_SHARE, p_best, 0)
+    share = share / share.sum() if share.sum() else np.full(len(MEDIA), 1 / len(MEDIA))
+
+    p = sigmoid(logit)
+    lo, hi = sigmoid(logit - Z80 * sd), sigmoid(logit + Z80 * sd)
+    media = [{"mda": m, "cvr": round(float(p[i]), 4), "cvr_lo": round(float(lo[i]), 4), "cvr_hi": round(float(hi[i]), 4),
+              "cpc": round(float(cpc[i]), 1), "eff": round(float(p[i] * 1000 / cpc[i]), 2),
+              "eff_lo": round(float(lo[i] * 1000 / cpc[i]), 2), "eff_hi": round(float(hi[i] * 1000 / cpc[i]), 2),
+              "p_best": round(float(p_best[i]), 3), "share": round(float(share[i]) * 100, 1),
+              "budget": int(round(share[i] * budget, -3)) if budget else None,
+              "base_cvr": round(float(sigmoid(base[i])), 4)}
+             for i, m in enumerate(MEDIA)]
+    media.sort(key=lambda r: -r[goal])
+    for rank, r in enumerate(media, 1):
+        r["rank"] = rank
+    top = next(i for i, m in enumerate(MEDIA) if m == media[0]["mda"])
     return {
-        "goal": goal, "goal_label": GOAL_LABEL[goal], "weights": WEIGHTS[goal],
-        "cluster": {"id": cluster, "summary": profile.summary, "n_rows": profile.n_rows,
-                    "avg_cvr": profile.avg_cvr, "avg_eff": profile.avg_eff, "avg_ats": profile.avg_ats},
-        "matched_conditions": used, "notes": notes,
-        "top3": top3.round(4).to_dict("records"),
-        "top10": ranked.round(4).to_dict("records"),
+        "goal": goal, "goal_label": GOALS[goal], "method": pred.method, "ad": ad,
+        "neighbors": {"supported": supported, "max_sim": round(float(nb["max_sim"][0]), 3),
+                      "lift_pp": round(float(p[top] - sigmoid(base[top])) * 100, 1) + 0.0,
+                      "items": _evidence(pred, nb, float(base[top])) if pred.method != "glm" else []},
+        "interval": "80%", "media": media,
+        "allocation": [r for r in media if r["share"] > 0],
     }

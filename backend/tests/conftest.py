@@ -34,12 +34,13 @@ def django_db_setup(django_db_setup, django_db_blocker, tmp_path_factory):
     """세션에 한 번: 작은 데이터 생성 → 학습 → 색인 (평가는 빠르게 건너뜀)."""
     from django.conf import settings
     settings.CHROMA_DIR = tmp_path_factory.mktemp("chroma")
+    settings.MODEL_DIR = tmp_path_factory.mktemp("models")       # 실제 학습 결과를 덮어쓰지 않게
     settings.LLM["api_key"] = ""
     store.reset_client()
     set_embedder(FakeEmbedder())
     with django_db_blocker.unblock():
         call_command("generate_data", ads=500, seed=7)
-        call_command("train")
+        call_command("train", seeds=2)
         call_command("index")
     yield
     set_embedder(None)
