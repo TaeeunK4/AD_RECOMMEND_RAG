@@ -10,7 +10,7 @@ from rest_framework.response import Response
 def exception_handler(exc, context):
     if isinstance(exc, (NotReady, NoIndex)):
         return Response({"error": {"code": "NOT_READY",
-                                   "message": "학습 결과가 없습니다. python manage.py bootstrap 을 먼저 실행하세요."}},
+                                   "message": "학습 결과가 아직 없어요. python manage.py bootstrap을 먼저 실행해 주세요."}},
                         status=503)
     response = drf_handler(exc, context)
     if response is not None:

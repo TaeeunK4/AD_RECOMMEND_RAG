@@ -37,3 +37,10 @@ def test_complete_adds_headroom_and_treats_empty_answer_as_none(fake_key, monkey
     assert llm.complete("sys", "user", max_tokens=20) is None
     assert sent["max_tokens"] == 20 + llm.REASONING_HEADROOM
     assert "temperature" not in sent                     # 이 모델은 temperature를 받지 않는다
+
+
+def test_citations_removed_from_answer_but_kept_as_sources():
+    from rag.qa import strip_citations
+    text, cited = strip_citations("재참여 유형은 차이가 아주 작았어요 [test-rejoin_type]. 그래서 추천에선 안 써요. [scoring]")
+    assert text == "재참여 유형은 차이가 아주 작았어요. 그래서 추천에선 안 써요."
+    assert cited == {"test-rejoin_type", "scoring"}

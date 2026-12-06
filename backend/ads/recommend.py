@@ -47,7 +47,7 @@ def find_cluster(conditions: dict, kept: list[str]) -> tuple[int, dict, list[str
             for l in matches:
                 votes[l["cluster"]] += l["n_rows"]
             notes.append(f"이 조건 조합은 데이터가 부족해, 영향이 작은 {', '.join(dropped)} 조건을 빼고 "
-                         f"가장 가까운 조합 {len(matches)}개의 군집으로 추천했습니다.")
+                         f"가장 가까운 조합 {len(matches)}개의 군집으로 추천했어요.")
             return votes.most_common(1)[0][0], used, notes
     raise NotReady("군집이 없습니다")
 
@@ -72,7 +72,7 @@ def recommend(conditions: dict, goal: str = "cvr", budget: int | None = None, to
     cluster, used, notes = find_cluster(conditions, run.kept_variables)
     ignored = [VAR_LABEL[v] for v in conditions if v in VAR_LABEL and v not in run.kept_variables]
     if ignored:
-        notes.append(f"{', '.join(ignored)}은(는) 가설 검정에서 성과 차이가 의미 있지 않아 군집을 고를 때 쓰지 않았습니다.")
+        notes.append(f"{', '.join(ignored)}은(는) 가설 검정에서 성과 차이가 거의 없어서 군집을 고를 때 쓰지 않았어요.")
 
     preds = pd.DataFrame(Prediction.objects.filter(cluster=cluster).values(
         "shape", "mda", "start_time", "pred_cvr", "pred_eff", "pred_ats"))

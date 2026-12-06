@@ -15,7 +15,7 @@ async function request(path, options = {}) {
       ...options,
     })
   } catch {
-    throw new ApiError('NETWORK', '서버에 연결하지 못했습니다. 백엔드가 실행 중인지 확인해 주세요.', 0)
+    throw new ApiError('NETWORK', '서버에 연결하지 못했어요. 백엔드가 실행 중인지 확인해 주세요.', 0)
   }
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {

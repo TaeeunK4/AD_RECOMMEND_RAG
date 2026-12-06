@@ -34,26 +34,27 @@ function askWhy() {
   router.push({
     path: '/ask',
     query: {
-      q: `군집 ${result.value.cluster.id}에서 ${top.shape} 광고 형태와 ${TIME_KO[top.start_time]} 시작이 왜 ${result.value.goal_label}에 유리한가요?`,
+      q: `군집 ${result.value.cluster.id}에서 ${top.shape} 광고 형태와 ${TIME_KO[top.start_time]} 시작이 왜 ${result.value.goal_label}에 유리해요?`,
     },
   })
 }
 </script>
 
 <template>
-  <main class="page">
-    <div class="page-head">
-      <h1>광고 집행 조건 추천</h1>
-      <p>광고 조건으로 성과가 비슷한 군집을 찾고, 그 군집에서 목표 지표가 가장 높게 예측되는 광고 형태 · 매체 · 시작 시간을 추천합니다.</p>
-    </div>
+  <div class="page">
+    <header class="page-head">
+      <p class="eyebrow">집행 추천</p>
+      <h1>어떻게 집행하면 좋을까요?</h1>
+      <p>광고 조건을 고르면 성과가 비슷한 군집을 찾고, 그 안에서 목표 지표가 가장 높게 예측되는 광고 형태 · 매체 · 시작 시간을 골라 드려요.</p>
+    </header>
 
     <div class="grid-2">
       <form class="card" @submit.prevent="submit">
-        <h2 style="margin-bottom: 16px">광고 조건</h2>
+        <h2 class="form-title">광고 조건</h2>
         <label v-for="f in fields" :key="f" class="field">
           <span>
             {{ LABEL[f] }}
-            <span v-if="meta && !kept.includes(f)" class="chip" title="가설 검정에서 성과 차이가 의미 있지 않아 군집 선택에 쓰지 않습니다">추천에 미반영</span>
+            <span v-if="meta && !kept.includes(f)" class="chip" title="가설 검정에서 성과 차이가 거의 없어서 군집을 고를 때 쓰지 않아요">추천에 미반영</span>
           </span>
           <select v-model="form[f]">
             <option v-for="o in meta?.options[f] ?? []" :key="o" :value="o">{{ o }}</option>
@@ -70,30 +71,30 @@ function askWhy() {
           <span>총 예산 (원, 선택)</span>
           <input v-model.number="form.budget" type="number" min="0" step="100000" />
         </label>
-        <button class="btn block" :disabled="loading || !meta?.ready">{{ loading ? '계산 중…' : '추천 받기' }}</button>
+        <button class="btn block" :disabled="loading || !meta?.ready">{{ loading ? '계산하는 중…' : '추천 받기' }}</button>
       </form>
 
       <section class="stack">
         <p v-if="error" class="error">{{ error }}</p>
-        <div v-if="!result && !error" class="card empty">왼쪽에서 조건을 고르고 추천을 받아 보세요.</div>
+        <div v-if="!result && !error" class="empty">왼쪽에서 조건을 고르고 추천을 받아 보세요.</div>
 
         <template v-if="result">
-          <div class="card cluster">
-            <div>
+          <div class="cluster">
+            <div class="cluster__text">
               <span class="chip accent">군집 {{ result.cluster.id }}</span>
-              <h2 style="margin-top: 8px">{{ result.cluster.summary }}</h2>
-              <p class="muted small">
+              <h2>{{ result.cluster.summary }}</h2>
+              <p>
                 평균 CVR {{ pct(result.cluster.avg_cvr) }} · EFF {{ num(result.cluster.avg_eff) }} · ATS {{ pct(result.cluster.avg_ats) }}
                 · {{ result.cluster.n_rows.toLocaleString() }}행
               </p>
             </div>
-            <button class="btn ghost" type="button" @click="askWhy">이 추천의 근거 묻기</button>
+            <button class="btn" type="button" @click="askWhy">이 추천, 왜 그런지 묻기</button>
           </div>
           <p v-for="n in result.notes" :key="n" class="notice">{{ n }}</p>
 
           <div class="top3">
-            <article v-for="t in result.top3" :key="t.rank" class="card pick">
-              <div class="pick-head">
+            <article v-for="t in result.top3" :key="t.rank" class="tile pick">
+              <div class="pick__head">
                 <span class="rank">{{ t.rank }}</span>
                 <span class="score">{{ num(t.score, 1) }}<small>점</small></span>
               </div>
@@ -104,23 +105,25 @@ function askWhy() {
                 <div><dt>예측 ATS</dt><dd>{{ pct(t.pred_ats) }}</dd></div>
               </dl>
               <div class="bar"><span :style="{ width: `${t.share}%` }" /></div>
-              <p class="small muted" style="margin-top: 6px">
-                예산 비중 {{ num(t.share, 1) }}%<template v-if="t.budget"> · {{ won(t.budget) }}</template>
+              <p class="pick__budget">
+                예산 {{ num(t.share, 1) }}%<template v-if="t.budget"> · <b>{{ won(t.budget) }}</b></template>
               </p>
             </article>
           </div>
 
           <div class="card">
-            <h2>Top 10</h2>
-            <p class="small muted" style="margin: 4px 0 10px">
-              점수 = 군집 안에서 0~100으로 맞춘 예측값 × 가중치
-              (CVR {{ result.weights.cvr }} · EFF {{ result.weights.eff }} · ATS {{ result.weights.ats }})
-            </p>
+            <div class="section-title">
+              <h2>Top 10</h2>
+              <p>
+                점수 = 군집 안에서 0~100으로 맞춘 예측값 × 가중치
+                (CVR {{ result.weights.cvr }} · EFF {{ result.weights.eff }} · ATS {{ result.weights.ats }})
+              </p>
+            </div>
             <table>
               <thead><tr><th>순위</th><th>광고 형태</th><th>매체</th><th>시작 시간</th>
                 <th class="num">예측 CVR</th><th class="num">예측 EFF</th><th class="num">예측 ATS</th><th class="num">점수</th></tr></thead>
               <tbody>
-                <tr v-for="r in result.top10" :key="r.rank">
+                <tr v-for="r in result.top10" :key="r.rank" :class="{ top: r.rank <= 3 }">
                   <td>{{ r.rank }}</td><td>{{ r.shape }}</td><td>{{ r.mda }}</td><td>{{ TIME_KO[r.start_time] }}</td>
                   <td class="num">{{ pct(r.pred_cvr) }}</td><td class="num">{{ num(r.pred_eff) }}</td>
                   <td class="num">{{ pct(r.pred_ats) }}</td><td class="num"><b>{{ num(r.score, 1) }}</b></td>
@@ -131,23 +134,36 @@ function askWhy() {
         </template>
       </section>
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-.cluster { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.top3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.pick { display: grid; gap: 10px; }
-.pick + .pick { margin-top: 0; }
-.pick:first-child { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.pick-head { display: flex; justify-content: space-between; align-items: center; }
-.rank { width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 700; }
-.pick:first-child .rank { background: var(--accent); }
-.score { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
-.score small { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 2px; }
-dl { margin: 0; display: grid; gap: 4px; }
-dl div { display: flex; justify-content: space-between; font-size: 13px; }
-dt { color: var(--ink-2); }
-dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .top3 { grid-template-columns: 1fr; } }
+.form-title { margin-bottom: var(--space-5); }
+
+.cluster {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-4);
+  padding: var(--space-5) var(--space-6); border-radius: var(--radius-md); background: var(--bg-1); color: var(--on-dark);
+}
+.cluster__text { display: grid; gap: var(--space-2); justify-items: start; }
+.cluster h2 { color: var(--white); font-size: 22px; }
+.cluster p { color: var(--on-dark-muted); font-size: var(--fs-small); }
+
+.top3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.pick { display: grid; gap: var(--space-3); }
+.pick__head { display: flex; justify-content: space-between; align-items: center; }
+.rank {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-sm);
+  background: var(--bg-1); color: var(--accent-1); font-weight: var(--fw-bold); font-size: 13px;
+}
+.score { font-size: 30px; font-weight: var(--fw-light); letter-spacing: var(--tracking-tight); }
+.score small { margin-left: 2px; font-size: 12px; }
+.pick h3 { color: var(--text-heading); }
+dl { display: grid; gap: var(--space-1); margin: 0; }
+dl div { display: flex; justify-content: space-between; font-size: var(--fs-small); }
+dd { margin: 0; font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.pick__budget { font-size: var(--fs-small); }
+
+tr.top td:first-child { font-weight: var(--fw-bold); color: var(--accent-3); }
+
+@media (max-width: 1100px) { .top3 { grid-template-columns: minmax(0, 1fr); } }
 </style>
